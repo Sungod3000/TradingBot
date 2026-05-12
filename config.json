@@ -1,0 +1,35 @@
+{
+  "data": {
+    "provider": "yfinance",
+    "default_ticker": "SPY",
+    "default_start": "2020-01-01",
+    "default_end": "2026-01-01",
+    "default_interval": "1d",
+    "alpha_vantage_api_key_env": "ALPHAVANTAGE_API_KEY",
+    "cache_db_path": "data/cache.sqlite"
+  },
+  "indicators": {
+    "sma_fast": 20,
+    "sma_slow": 50,
+    "ema_period": 20,
+    "rsi_period": 14,
+    "macd_fast": 12,
+    "macd_slow": 26,
+    "macd_signal": 9,
+    "bb_period": 20,
+    "bb_stddev": 2.0,
+    "momentum_period": 10,
+    "stochastic_period": 14,
+    "stochastic_d": 3,
+    "atr_period": 14
+  },
+  "strategy": {
+    "default": "sma_cross",
+    "rsi_buy_below": 30,
+    "rsi_sell_above": 70
+  },
+  "backtest": {
+    "starting_cash": 10000,
+    "commission": 0.001
+  }
+}
