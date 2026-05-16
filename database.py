@@ -27,12 +27,24 @@ CREATE TABLE IF NOT EXISTS ohlcv (
 );
 """
 
+TRENDS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS trends_cache (
+    keyword     TEXT NOT NULL,
+    geo         TEXT NOT NULL,
+    date        TEXT NOT NULL,
+    interest    INTEGER NOT NULL,
+    fetched_at  TEXT NOT NULL,
+    PRIMARY KEY (keyword, geo, date)
+);
+"""
+
 
 def _connect(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     with closing(conn.cursor()) as cur:
         cur.execute(SCHEMA)
+        cur.execute(TRENDS_SCHEMA)
     conn.commit()
     return conn
 
@@ -123,3 +135,66 @@ def covered_range(
         )
         row = cur.fetchone()
     return (row[0], row[1]) if row else (None, None)
+
+
+def upsert_trends(
+    db_path: Path,
+    keyword: str,
+    geo: str,
+    series: pd.Series,
+) -> None:
+    """Upsert one keyword's interest series (index = dates, values = 0-100 int)."""
+    if series.empty:
+        return
+
+    fetched_at = pd.Timestamp.utcnow().isoformat()
+    rows = [
+        (keyword, geo, idx.isoformat(), int(val), fetched_at)
+        for idx, val in series.items()
+        if pd.notna(val)
+    ]
+
+    with closing(_connect(db_path)) as conn, closing(conn.cursor()) as cur:
+        cur.executemany(
+            """
+            INSERT INTO trends_cache (keyword, geo, date, interest, fetched_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(keyword, geo, date) DO UPDATE SET
+                interest=excluded.interest, fetched_at=excluded.fetched_at
+            """,
+            rows,
+        )
+        conn.commit()
+
+
+def read_trends(
+    db_path: Path,
+    keywords: list[str],
+    geo: str,
+    start: str,
+    end: str,
+) -> pd.DataFrame:
+    """Return wide DataFrame indexed by Date, columns = keywords, values = interest 0-100."""
+    if not db_path.exists() or not keywords:
+        return pd.DataFrame()
+
+    placeholders = ",".join("?" for _ in keywords)
+    with closing(_connect(db_path)) as conn:
+        long_df = pd.read_sql_query(
+            f"""
+            SELECT keyword, date, interest
+            FROM trends_cache
+            WHERE keyword IN ({placeholders}) AND geo = ? AND date >= ? AND date < ?
+            ORDER BY date ASC
+            """,
+            conn,
+            params=(*keywords, geo, start, end),
+        )
+
+    if long_df.empty:
+        return pd.DataFrame()
+
+    long_df["date"] = pd.to_datetime(long_df["date"])
+    wide = long_df.pivot(index="date", columns="keyword", values="interest")
+    wide.index.name = "Date"
+    return wide
