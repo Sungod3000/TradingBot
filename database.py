@@ -38,6 +38,20 @@ CREATE TABLE IF NOT EXISTS trends_cache (
 );
 """
 
+NEWS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS news_cache (
+    query_hash    TEXT NOT NULL,
+    query         TEXT NOT NULL,
+    article_url   TEXT NOT NULL,
+    published_at  TEXT NOT NULL,
+    title         TEXT NOT NULL,
+    domain        TEXT,
+    snippet       TEXT,
+    fetched_at    TEXT NOT NULL,
+    PRIMARY KEY (query_hash, article_url)
+);
+"""
+
 
 def _connect(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -45,6 +59,7 @@ def _connect(db_path: Path) -> sqlite3.Connection:
     with closing(conn.cursor()) as cur:
         cur.execute(SCHEMA)
         cur.execute(TRENDS_SCHEMA)
+        cur.execute(NEWS_SCHEMA)
     conn.commit()
     return conn
 
@@ -198,3 +213,73 @@ def read_trends(
     wide = long_df.pivot(index="date", columns="keyword", values="interest")
     wide.index.name = "Date"
     return wide
+
+
+def upsert_articles(
+    db_path: Path,
+    query_hash: str,
+    query: str,
+    articles: pd.DataFrame,
+) -> None:
+    """Upsert articles for a (query_hash) keyed query.
+
+    `articles` must have columns: published_at, title, url, domain, snippet.
+    """
+    if articles.empty:
+        return
+
+    fetched_at = pd.Timestamp.utcnow().isoformat()
+    rows = [
+        (
+            query_hash,
+            query,
+            row["url"],
+            pd.Timestamp(row["published_at"]).isoformat(),
+            row["title"] or "",
+            row.get("domain") or "",
+            row.get("snippet") or "",
+            fetched_at,
+        )
+        for _, row in articles.iterrows()
+        if row.get("url")
+    ]
+
+    with closing(_connect(db_path)) as conn, closing(conn.cursor()) as cur:
+        cur.executemany(
+            """
+            INSERT INTO news_cache (query_hash, query, article_url, published_at,
+                                    title, domain, snippet, fetched_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(query_hash, article_url) DO UPDATE SET
+                published_at=excluded.published_at,
+                title=excluded.title, domain=excluded.domain, snippet=excluded.snippet,
+                fetched_at=excluded.fetched_at
+            """,
+            rows,
+        )
+        conn.commit()
+
+
+def read_articles(
+    db_path: Path,
+    query_hash: str,
+) -> pd.DataFrame:
+    """Return all articles cached under this query_hash."""
+    if not db_path.exists():
+        return pd.DataFrame()
+
+    with closing(_connect(db_path)) as conn:
+        df = pd.read_sql_query(
+            """
+            SELECT query, article_url AS url, published_at, title, domain, snippet
+            FROM news_cache WHERE query_hash = ?
+            ORDER BY published_at ASC
+            """,
+            conn,
+            params=(query_hash,),
+        )
+
+    if df.empty:
+        return df
+    df["published_at"] = pd.to_datetime(df["published_at"])
+    return df
