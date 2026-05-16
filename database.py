@@ -52,6 +52,18 @@ CREATE TABLE IF NOT EXISTS news_cache (
 );
 """
 
+SENTIMENT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS sentiment_cache (
+    article_url  TEXT NOT NULL,
+    model        TEXT NOT NULL,
+    score        REAL NOT NULL,
+    label        TEXT NOT NULL,
+    reasoning    TEXT,
+    scored_at    TEXT NOT NULL,
+    PRIMARY KEY (article_url, model)
+);
+"""
+
 
 def _connect(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -60,6 +72,7 @@ def _connect(db_path: Path) -> sqlite3.Connection:
         cur.execute(SCHEMA)
         cur.execute(TRENDS_SCHEMA)
         cur.execute(NEWS_SCHEMA)
+        cur.execute(SENTIMENT_SCHEMA)
     conn.commit()
     return conn
 
@@ -282,4 +295,56 @@ def read_articles(
     if df.empty:
         return df
     df["published_at"] = pd.to_datetime(df["published_at"])
+    return df
+
+
+def upsert_sentiment(
+    db_path: Path,
+    article_url: str,
+    model: str,
+    score: float,
+    label: str,
+    reasoning: str,
+) -> None:
+    with closing(_connect(db_path)) as conn, closing(conn.cursor()) as cur:
+        cur.execute(
+            """
+            INSERT INTO sentiment_cache (article_url, model, score, label, reasoning, scored_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(article_url, model) DO UPDATE SET
+                score=excluded.score, label=excluded.label, reasoning=excluded.reasoning,
+                scored_at=excluded.scored_at
+            """,
+            (
+                article_url,
+                model,
+                float(score),
+                label,
+                reasoning or "",
+                pd.Timestamp.utcnow().isoformat(),
+            ),
+        )
+        conn.commit()
+
+
+def read_sentiment(
+    db_path: Path,
+    urls: list[str],
+    model: str,
+) -> pd.DataFrame:
+    """Return sentiment rows for the given URLs under one model."""
+    if not db_path.exists() or not urls:
+        return pd.DataFrame(columns=["url", "score", "label", "reasoning"])
+
+    placeholders = ",".join("?" for _ in urls)
+    with closing(_connect(db_path)) as conn:
+        df = pd.read_sql_query(
+            f"""
+            SELECT article_url AS url, score, label, reasoning
+            FROM sentiment_cache
+            WHERE article_url IN ({placeholders}) AND model = ?
+            """,
+            conn,
+            params=(*urls, model),
+        )
     return df
