@@ -21,7 +21,12 @@ Designed to be **understandable, hackable, and AI-coding friendly**.
 conda create -n equity-research python=3.11 -y
 conda activate equity-research
 conda install -c conda-forge ta-lib -y
-pip install streamlit plotly backtrader yfinance scikit-learn pandas numpy requests
+pip install streamlit plotly backtrader yfinance scikit-learn pandas numpy requests pytrends
+```
+
+Sentiment scoring requires Ollama running locally with a small model pulled, e.g.:
+```bash
+ollama pull llama3.2:3b
 ```
 
 Then either:

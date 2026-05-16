@@ -31,5 +31,25 @@
   "backtest": {
     "starting_cash": 10000,
     "commission": 0.001
+  },
+  "signals": {
+    "keyword_sets": {
+      "ai_hype":         ["artificial intelligence", "ChatGPT", "AI stocks"],
+      "recession_fears": ["recession", "layoffs", "unemployment"]
+    },
+    "trends": {
+      "geo": "",
+      "rate_limit_sleep_sec": 1.0
+    },
+    "news": {
+      "source": "gdelt",
+      "max_results_per_query": 250
+    },
+    "sentiment": {
+      "provider": "ollama",
+      "ollama_url": "http://localhost:11434",
+      "ollama_model": "llama3.2:3b",
+      "batch_size": 8
+    }
   }
 }
