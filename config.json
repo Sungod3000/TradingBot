@@ -51,5 +51,18 @@
       "ollama_model": "llama3.2:3b",
       "batch_size": 8
     }
+  },
+  "forecast": {
+    "default_model": "kronos_stub",
+    "default_horizon": 30,
+    "walk_forward": {
+      "step": 5,
+      "train_window": 252
+    },
+    "models": {
+      "kronos_stub":  { "label": "Kronos (stub)" },
+      "timesfm_stub": { "label": "TimesFM (stub)" },
+      "naive_drift":  { "label": "Naive drift" }
+    }
   }
 }

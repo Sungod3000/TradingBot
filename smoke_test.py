@@ -12,6 +12,7 @@ import config
 import data_loader
 import indicators
 import backtest
+import forecast
 
 
 def main() -> int:
@@ -53,6 +54,21 @@ def main() -> int:
               f"exit={first['exit_dt'].date()} @ {first['exit_price']:.2f}  pnl={first['pnl']:.2f}")
         print(f"    last trade:  entry={last['entry_dt'].date()} @ {last['entry_price']:.2f} -> "
               f"exit={last['exit_dt'].date()} @ {last['exit_price']:.2f}  pnl={last['pnl']:.2f}")
+
+    print("[4] Forecast: kronos_stub forward prediction (horizon=30)...")
+    fc = forecast.predict(df, "kronos_stub", horizon=30)
+    assert len(fc.predictions) == 30
+    assert fc.predictions.index.min() > df.index.max()
+    print(f"    {len(fc.predictions)} predictions from {fc.predictions.index.min().date()} "
+          f"to {fc.predictions.index.max().date()}  model={fc.model_name}")
+
+    print("[5] Forecast: naive_drift walk-forward (horizon=10, step=20, train_window=200)...")
+    wf = forecast.walk_forward_evaluate(df, "naive_drift", horizon=10, step=20, train_window=200)
+    assert {"mae", "rmse", "mape", "directional_acc"} <= set(wf.metrics)
+    assert not wf.pred_vs_actual.empty
+    m = wf.metrics
+    print(f"    rows={len(wf.pred_vs_actual)}  MAE={m['mae']:.3f}  RMSE={m['rmse']:.3f}  "
+          f"MAPE={m['mape']:.2f}%  dir={m['directional_acc']:.1f}%")
 
     print("OK")
     return 0

@@ -11,10 +11,13 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+import plotly.graph_objects as go
+
 import backtest
 import chart
 import config
 import data_loader
+import forecast
 import indicators
 import news_loader
 import sentiment
@@ -57,6 +60,12 @@ def _init_state(cfg: dict) -> None:
     ss.setdefault("trends_df", None)
     ss.setdefault("news_df", None)
     ss.setdefault("sentiment_df", None)
+    ss.setdefault("forecast_model", cfg["forecast"]["default_model"])
+    ss.setdefault("forecast_horizon", cfg["forecast"]["default_horizon"])
+    ss.setdefault("forecast_step", cfg["forecast"]["walk_forward"]["step"])
+    ss.setdefault("forecast_train_window", cfg["forecast"]["walk_forward"]["train_window"])
+    ss.setdefault("forecast_result", None)
+    ss.setdefault("forecast_eval_result", None)
 
 
 def _sidebar(cfg: dict) -> None:
@@ -143,6 +152,8 @@ def _load_data(cfg: dict, force_refresh: bool) -> None:
         ss.ohlcv = df
         ss.enriched = indicators.apply_selected(df, ss.selected_indicators, cfg["indicators"])
         ss.backtest_result = None
+        ss.forecast_result = None
+        ss.forecast_eval_result = None
         progress.progress(100, text="Done.")
         ss.status = f"Loaded {len(df)} bars for {ss.ticker} ({df.index.min().date()} → {df.index.max().date()})."
         status.success(ss.status)
@@ -199,11 +210,8 @@ def _strategy_params(strategy: str, cfg: dict) -> dict:
     return {}
 
 
-def _main_panel(cfg: dict) -> None:
+def _chart_tab(cfg: dict) -> None:
     ss = st.session_state
-    st.title("Trading Research Workbench")
-    st.caption(ss.status)
-
     if ss.ohlcv is None:
         st.info("Enter a ticker in the sidebar and click **Load data** to get started.")
         return
@@ -240,14 +248,17 @@ def _main_panel(cfg: dict) -> None:
                 st.dataframe(trade_df, use_container_width=True, hide_index=True)
 
 
-def _signals_panel(cfg: dict) -> None:
+def _signals_tab(cfg: dict) -> None:
     ss = st.session_state
-    st.markdown("---")
-    st.markdown("### Signals (Trends / News / Sentiment) ⓘ")
+    st.markdown("#### Signals (Trends / News / Sentiment) ⓘ")
     st.caption(
         "Alternative-data signals. Pick a keyword set and click the buttons to load. "
         "Full integration with charts and strategies is upcoming."
     )
+
+    if ss.ohlcv is None:
+        st.info("Load data in the sidebar first.")
+        return
 
     sets = list(cfg["signals"]["keyword_sets"].keys())
     if not sets:
@@ -323,6 +334,130 @@ def _signals_panel(cfg: dict) -> None:
             )
 
 
+def _forecast_tab(cfg: dict) -> None:
+    """AI time-series forecasting tab. Stubs ship today; real models drop in later."""
+    ss = st.session_state
+    st.markdown("#### AI time-series forecast ⓘ")
+    st.caption(
+        "Pick a model, choose a horizon, and click **Predict** for a forward forecast "
+        "or **Walk-forward backtest** for accuracy metrics over historical windows. "
+        "Models marked *(stub)* return deterministic synthetic data — real Kronos and "
+        "Google TimesFM will plug in here without UI changes."
+    )
+
+    if ss.ohlcv is None:
+        st.info("Load data in the sidebar first.")
+        return
+
+    models_cfg = cfg["forecast"]["models"]
+    model_keys = list(models_cfg.keys())
+    model_labels = {k: v["label"] for k, v in models_cfg.items()}
+
+    col_m, col_h, col_s = st.columns(3)
+    default_idx = (
+        model_keys.index(ss.forecast_model) if ss.forecast_model in model_keys else 0
+    )
+    ss.forecast_model = col_m.selectbox(
+        "Model",
+        options=model_keys,
+        index=default_idx,
+        format_func=lambda k: model_labels[k],
+        help="Forecaster to run. Stubs are placeholders that return reproducible synthetic data.",
+    )
+    ss.forecast_horizon = int(col_h.number_input(
+        "Horizon (bars)",
+        min_value=1, max_value=252, value=int(ss.forecast_horizon), step=1,
+        help="How many future bars to forecast.",
+    ))
+    ss.forecast_step = int(col_s.number_input(
+        "Walk-forward step",
+        min_value=1, max_value=252, value=int(ss.forecast_step), step=1,
+        help="How many bars to advance between walk-forward evaluation windows.",
+    ))
+
+    col_b1, col_b2 = st.columns(2)
+
+    if col_b1.button("Predict", use_container_width=True, type="primary"):
+        _run_with_progress(
+            label=f"Running {model_labels[ss.forecast_model]} forecast (horizon={ss.forecast_horizon})...",
+            fn=lambda: forecast.predict(ss.ohlcv, ss.forecast_model, ss.forecast_horizon),
+            target_attr="forecast_result",
+        )
+
+    if col_b2.button("Walk-forward backtest", use_container_width=True):
+        _run_with_progress(
+            label=f"Walk-forward {model_labels[ss.forecast_model]} (step={ss.forecast_step})...",
+            fn=lambda: forecast.walk_forward_evaluate(
+                ss.ohlcv,
+                ss.forecast_model,
+                ss.forecast_horizon,
+                ss.forecast_step,
+                int(ss.forecast_train_window),
+            ),
+            target_attr="forecast_eval_result",
+        )
+
+    # Forward-prediction plot ------------------------------------------------
+    result = ss.forecast_result
+    if result is not None:
+        st.markdown("##### Forward prediction")
+        fig = _build_forecast_plot(ss.ohlcv, result, history_bars=120)
+        st.plotly_chart(fig, use_container_width=True)
+
+    # Walk-forward results ---------------------------------------------------
+    eval_result = ss.forecast_eval_result
+    if eval_result is not None:
+        st.markdown("##### Walk-forward accuracy")
+        m = eval_result.metrics
+        c = st.columns(4)
+        c[0].metric("MAE", f"{m['mae']:.3f}")
+        c[1].metric("RMSE", f"{m['rmse']:.3f}")
+        c[2].metric("MAPE", f"{m['mape']:.2f}%")
+        c[3].metric("Directional acc.", f"{m['directional_acc']:.1f}%")
+
+        st.line_chart(eval_result.pred_vs_actual)
+
+        with st.expander(f"Raw pred-vs-actual ({len(eval_result.pred_vs_actual)} rows)",
+                         expanded=False):
+            st.dataframe(eval_result.pred_vs_actual, use_container_width=True)
+
+
+def _build_forecast_plot(ohlcv: pd.DataFrame, result, history_bars: int = 120) -> go.Figure:
+    """Plot recent close + forecast line + confidence band."""
+    history = ohlcv["Close"].tail(history_bars)
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=history.index, y=history.values,
+        mode="lines", name="Close", line=dict(color="#42a5f5", width=1.5),
+    ))
+    fig.add_trace(go.Scatter(
+        x=result.predictions.index, y=result.predictions.values,
+        mode="lines", name=f"Forecast ({result.model_name})",
+        line=dict(color="#ffa726", width=2, dash="dash"),
+    ))
+    if result.upper is not None and result.lower is not None:
+        fig.add_trace(go.Scatter(
+            x=result.upper.index, y=result.upper.values,
+            mode="lines", name="Upper", line=dict(color="rgba(255,167,38,0.0)"),
+            showlegend=False,
+        ))
+        fig.add_trace(go.Scatter(
+            x=result.lower.index, y=result.lower.values,
+            mode="lines", name="Confidence band",
+            line=dict(color="rgba(255,167,38,0.0)"),
+            fill="tonexty", fillcolor="rgba(255,167,38,0.18)",
+        ))
+    # Vertical marker at prediction start.
+    fig.add_vline(x=history.index[-1], line=dict(color="#90a4ae", width=1, dash="dot"))
+    fig.update_layout(
+        template="plotly_dark", height=420,
+        margin=dict(l=40, r=20, t=30, b=30),
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+    )
+    return fig
+
+
 def _run_with_progress(label: str, fn, target_attr: str) -> None:
     """Shared progress-bar wrapper for the signals panel."""
     ss = st.session_state
@@ -348,5 +483,13 @@ def render() -> None:
     cfg = config.load()
     _init_state(cfg)
     _sidebar(cfg)
-    _main_panel(cfg)
-    _signals_panel(cfg)
+    ss = st.session_state
+    st.title("Trading Research Workbench")
+    st.caption(ss.status)
+    tab_chart, tab_signals, tab_forecast = st.tabs(["Chart", "Signals", "Forecast ⓘ"])
+    with tab_chart:
+        _chart_tab(cfg)
+    with tab_signals:
+        _signals_tab(cfg)
+    with tab_forecast:
+        _forecast_tab(cfg)
