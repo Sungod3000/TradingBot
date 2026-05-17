@@ -16,6 +16,9 @@ import chart
 import config
 import data_loader
 import indicators
+import news_loader
+import sentiment
+import trends_loader
 
 
 INDICATOR_CHOICES = [
@@ -50,6 +53,10 @@ def _init_state(cfg: dict) -> None:
     ss.setdefault("enriched", None)
     ss.setdefault("backtest_result", None)
     ss.setdefault("status", "Ready.")
+    ss.setdefault("signal_keyword_set", None)
+    ss.setdefault("trends_df", None)
+    ss.setdefault("news_df", None)
+    ss.setdefault("sentiment_df", None)
 
 
 def _sidebar(cfg: dict) -> None:
@@ -233,8 +240,113 @@ def _main_panel(cfg: dict) -> None:
                 st.dataframe(trade_df, use_container_width=True, hide_index=True)
 
 
+def _signals_panel(cfg: dict) -> None:
+    ss = st.session_state
+    st.markdown("---")
+    st.markdown("### Signals (Trends / News / Sentiment) ⓘ")
+    st.caption(
+        "Alternative-data signals. Pick a keyword set and click the buttons to load. "
+        "Full integration with charts and strategies is upcoming."
+    )
+
+    sets = list(cfg["signals"]["keyword_sets"].keys())
+    if not sets:
+        st.info("Define keyword sets in `config.json` under `signals.keyword_sets`.")
+        return
+
+    default_idx = 0 if ss.signal_keyword_set not in sets else sets.index(ss.signal_keyword_set)
+    ss.signal_keyword_set = st.selectbox(
+        "Keyword set",
+        options=sets,
+        index=default_idx,
+        help="Named groups of keywords defined in config.json -> signals.keyword_sets.",
+    )
+
+    col1, col2, col3 = st.columns(3)
+    cache_db = Path(cfg["data"]["cache_db_path"])
+
+    if col1.button("Load Trends", use_container_width=True):
+        _run_with_progress(
+            label=f"Fetching Google Trends for '{ss.signal_keyword_set}'...",
+            fn=lambda: trends_loader.load_trends(
+                ss.signal_keyword_set,
+                str(ss.start), str(ss.end),
+                cache_db,
+            ),
+            target_attr="trends_df",
+        )
+
+    if col2.button("Load News", use_container_width=True):
+        _run_with_progress(
+            label=f"Fetching GDELT news for '{ss.signal_keyword_set}'...",
+            fn=lambda: news_loader.load_articles(
+                ss.signal_keyword_set,
+                str(ss.start), str(ss.end),
+                cache_db,
+            ),
+            target_attr="news_df",
+        )
+
+    if col3.button("Score Sentiment", use_container_width=True):
+        if ss.news_df is None or ss.news_df.empty:
+            st.warning("Load News first.")
+        else:
+            scfg = cfg["signals"]["sentiment"]
+            _run_with_progress(
+                label=f"Scoring sentiment with {scfg['ollama_model']}...",
+                fn=lambda: sentiment.score_articles(
+                    ss.news_df,
+                    model=scfg["ollama_model"],
+                    ollama_url=scfg["ollama_url"],
+                    cache_db=cache_db,
+                    batch_size=scfg["batch_size"],
+                ),
+                target_attr="sentiment_df",
+            )
+
+    if ss.trends_df is not None and not ss.trends_df.empty:
+        with st.expander("Trends", expanded=True):
+            st.line_chart(ss.trends_df)
+
+    if ss.news_df is not None and not ss.news_df.empty:
+        with st.expander(f"News articles ({len(ss.news_df)})", expanded=False):
+            st.dataframe(
+                ss.news_df[["published_at", "query", "title", "domain", "url"]],
+                use_container_width=True, hide_index=True,
+            )
+
+    if ss.sentiment_df is not None and not ss.sentiment_df.empty:
+        with st.expander(f"Sentiment ({len(ss.sentiment_df)} scored)", expanded=True):
+            st.dataframe(
+                ss.sentiment_df[["published_at", "title", "score", "label", "reasoning"]],
+                use_container_width=True, hide_index=True,
+            )
+
+
+def _run_with_progress(label: str, fn, target_attr: str) -> None:
+    """Shared progress-bar wrapper for the signals panel."""
+    ss = st.session_state
+    status = st.empty()
+    progress = st.progress(0, text=label)
+    try:
+        status.info(label)
+        progress.progress(30, text=label)
+        result = fn()
+        progress.progress(100, text="Done.")
+        setattr(ss, target_attr, result)
+        rows = len(result) if hasattr(result, "__len__") else "?"
+        ss.status = f"{label} done ({rows} rows)."
+        status.success(ss.status)
+    except Exception as e:
+        ss.status = f"{label} failed: {e}"
+        status.error(ss.status)
+    finally:
+        progress.empty()
+
+
 def render() -> None:
     cfg = config.load()
     _init_state(cfg)
     _sidebar(cfg)
     _main_panel(cfg)
+    _signals_panel(cfg)
