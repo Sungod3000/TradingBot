@@ -323,6 +323,9 @@ The architecture should later support:
 - portfolio optimization
 - Monte Carlo simulations
 - multi-strategy testing
+- Alternative-data signals: Google Trends (pytrends), news articles (GDELT 2.0),
+  LLM-based news sentiment (local Ollama). See
+  `docs/superpowers/specs/2026-05-16-altdata-trends-news-sentiment-design.md`.
 
 But these are NOT phase 1 goals.
 
