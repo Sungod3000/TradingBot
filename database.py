@@ -1,7 +1,13 @@
-"""SQLite OHLCV cache.
+"""SQLite cache layer.
 
-Stores bars keyed by (provider, ticker, interval, date) so repeated requests
-for the same window read from disk instead of hitting the network.
+Stores four kinds of data in one cache file:
+- `ohlcv`: price bars keyed by (provider, ticker, interval, ts)
+- `trends_cache`: Google Trends interest by (keyword, geo, date)
+- `news_cache`: GDELT articles keyed by (query_hash, article_url)
+- `sentiment_cache`: LLM scores keyed by (article_url, model)
+
+Repeated requests for the same window read from disk instead of hitting the
+external service.
 """
 
 from __future__ import annotations
