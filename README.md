@@ -74,14 +74,79 @@ Diese Anleitung ist für **Windows 10/11** und setzt **keinerlei
 Programmierkenntnisse** voraus. Du musst nichts kompilieren, kein Anaconda/Conda
 installieren und keine Systembibliotheken einrichten.
 
-**Das Einzige, was du selbst installieren musst, ist Python.** Alles Weitere
-erledigt die mitgelieferte `install.bat`.
+**Zwingend nötig ist nur Python.** Alles Weitere erledigt die mitgelieferte
+`install.bat`.
 
-Rechne mit etwa **10–15 Minuten**, das meiste davon Wartezeit beim Herunterladen.
+### Die Reihenfolge im Überblick
+
+Arbeite die Schritte einfach von oben nach unten ab.
+
+| # | Schritt | Nötig? | Dauer |
+|---|---|---|---|
+| **1** | [Visual Studio Code](#schritt-1-visual-studio-code-installieren) | empfohlen | ~3 Min. |
+| **2** | [Python](#schritt-2-python-installieren) | **zwingend** | ~3 Min. |
+| **3** | [Projekt herunterladen](#schritt-3-das-projekt-herunterladen) | **zwingend** | ~2 Min. |
+| **4** | [`install.bat` ausführen](#schritt-4-installbat-ausführen) | **zwingend** | ~5 Min. |
+| **5** | [Programm starten](#schritt-5-das-programm-starten) | **zwingend** | sofort |
+| **6** | [Git — für einfache Updates](#schritt-6-git-installieren--für-einfache-updates) | optional | ~5 Min. |
+| **7** | [Ollama — für Nachrichten-Stimmung](#schritt-7-ollama--für-die-nachrichten-stimmung) | optional | ~5 Min. |
+| **8** | [KI-Prognosemodelle](#schritt-8-die-ki-prognosemodelle) | optional | 10–30 Min. |
+
+**Nach Schritt 5 läuft das Programm bereits vollständig.** Die Schritte 6 bis 8
+schalten Komfort und Zusatzfunktionen frei und können jederzeit später kommen.
+
+Für die Schritte 1–5 rechne mit etwa **10–15 Minuten**, das meiste davon
+Wartezeit beim Herunterladen.
 
 ---
 
-## Schritt 1: Python installieren
+## Schritt 1: Visual Studio Code installieren
+
+*Empfohlen, aber nicht zwingend — überspringen geht.*
+
+VS Code ist ein kostenloser Text-Editor für Programmcode. Zwei Gründe, warum er
+gleich am Anfang steht:
+
+1. Du willst früher oder später in `config.json` schauen (Standard-Wertpapier,
+   Zeiträume, Startkapital …). Der Windows-Editor stellt solche Dateien
+   unübersichtlich dar, VS Code färbt sie ein und zeigt Fehler an.
+2. Der **Git-Installer in Schritt 6 fragt nach einem Editor** — wenn VS Code
+   schon da ist, hast du dort die bequeme Antwort parat.
+
+### ➡️ [Visual Studio Code herunterladen (Windows)](https://code.visualstudio.com/sha/download?build=stable&os=win32-x64-user)
+
+Oder über die reguläre Seite: https://code.visualstudio.com/download
+
+**Installation:**
+
+1. Heruntergeladene `.exe` doppelklicken.
+2. Lizenz annehmen, **Weiter**.
+3. Bei den Zusatzaufgaben empfehle ich diese Haken:
+   ```
+   ☑ "Mit Code öffnen"-Aktion zum Kontextmenü von Windows-Explorer-Dateien hinzufügen
+   ☑ "Mit Code öffnen"-Aktion zum Kontextmenü von Windows-Explorer-Verzeichnissen hinzufügen
+   ☑ Zu PATH hinzufügen
+   ```
+   Damit kannst du jeden Ordner per Rechtsklick → **„Mit Code öffnen"** öffnen.
+4. **Installieren**, dann **Fertigstellen**.
+
+**Empfohlene Erweiterung für Python:**
+
+1. VS Code öffnen.
+2. Links in der Leiste auf das Symbol mit den vier Quadraten klicken
+   (Erweiterungen) — oder `Strg + Umschalt + X`.
+3. Oben `Python` eintippen.
+4. Bei der Erweiterung **„Python" von Microsoft** auf **Install** klicken.
+
+> Das Projekt selbst lädst du erst in Schritt 3 herunter. Danach kannst du den
+> Ordner `TradingBot` jederzeit per Rechtsklick → **„Mit Code öffnen"**
+> aufmachen. Die interessanteste Datei zum Anpassen ist `config.json` — dort
+> stehen Standard-Wertpapier, Zeiträume, Indikator-Einstellungen, Startkapital
+> für Backtests und die Stichwortgruppen für den Signale-Tab.
+
+---
+
+## Schritt 2: Python installieren
 
 ### Welche Version?
 
@@ -147,31 +212,27 @@ frischen Python-Versionen hinken manche Zusatzpakete ein paar Monate hinterher.
    Python 3.13.14
    ```
 
-   ✅ Passt — weiter mit Schritt 2.
+   ✅ Passt — weiter mit Schritt 3.
 
    **Falsch** ist alles andere, insbesondere:
    - `'python' ist nicht als interner oder externer Befehl ... erkannt`
    - der Microsoft Store öffnet sich
 
-   In beiden Fällen: siehe [Problembehebung](#-problembehebung) ganz unten,
+   In beiden Fällen: siehe [Problembehebung](#problembehebung) ganz unten,
    Punkt 1 und 2. Das ist schnell behoben.
 
 ---
 
-## Schritt 2: Das Projekt herunterladen
+## Schritt 3: Das Projekt herunterladen
 
-Du hast zwei Möglichkeiten:
+Wir laden das Projekt als **ZIP-Datei** herunter — das braucht keine
+zusätzliche Software und geht am schnellsten.
 
-| | **Variante A: ZIP** | **Variante B: Git** |
-|---|---|---|
-| Zusätzliche Software | keine | Git (einmalig, ~5 Min.) |
-| Erster Download | Klicken im Browser | ein Befehl |
-| Später aktualisieren | neues ZIP laden + entpacken + `config.json` umkopieren | `git pull` |
-| Empfohlen für | „ich will es einfach nur ausprobieren" | „ich will das öfter benutzen" |
-
-**Im Zweifel: Variante A.** Du kannst jederzeit später auf Variante B wechseln.
-
-### Variante A: Als ZIP-Datei (empfohlen für den Anfang)
+> 💡 Es gibt noch einen zweiten Weg, das Projekt zu holen: mit **Git**. Der
+> lohnt sich, weil du Updates später mit einem einzigen Befehl bekommst statt
+> jedes Mal ein neues ZIP zu entpacken. Weil Git aber selbst erst installiert
+> werden will, steht er als [Schritt 6](#schritt-6-git-installieren--für-einfache-updates)
+> weiter unten — **du kannst jederzeit später umsteigen.**
 
 1. Gehe auf die Projektseite:
    **https://github.com/Sungod3000/TradingBot**
@@ -203,18 +264,118 @@ Du hast zwei Möglichkeiten:
    oder Google Drive synchronisiert wird. Die Synchronisierung kann sich mit den
    vielen kleinen Dateien der Installation in die Quere kommen.
 
-### Variante B: Mit Git
 
-Etwas mehr Aufwand beim ersten Mal, dafür bekommst du Updates später mit
-**einem einzigen Befehl** statt jedes Mal ein neues ZIP herunterzuladen und zu
-entpacken.
+## Schritt 4: `install.bat` ausführen
+
+1. Öffne den Projektordner im Windows-Explorer. Du solltest darin unter anderem
+   diese Dateien sehen:
+
+   ```
+   app.py
+   install.bat      ← die hier
+   start.bat
+   requirements.txt
+   ```
+
+2. **Doppelklicke auf `install.bat`.**
+
+3. Falls ein blaues Fenster erscheint mit
+   **„Der Computer wurde durch Windows geschützt"**:
+   Das ist normal bei heruntergeladenen Dateien und kein Grund zur Sorge.
+   Klicke auf **„Weitere Informationen"** und dann auf **„Trotzdem ausführen"**.
+
+4. Jetzt läuft die Installation. Sie meldet sich in fünf Schritten:
+
+   ```
+   [1/5] Looking for Python 3.10+ ...
+   [2/5] Preparing virtual environment in .venv\ ...
+   [3/5] Updating pip ...
+   [4/5] Installing core packages (a few minutes on first run) ...
+   [5/5] Verifying the installation ...
+   ```
+
+   Der Abschnitt `[4/5]` dauert am längsten (ein paar Minuten) — da werden rund 200 MB an
+   Paketen geladen. Viel Text, der durchrauscht, ist völlig normal.
+
+5. **Zwischenfrage:** Irgendwann wirst du gefragt:
+
+   ```
+   Install the AI forecast models now? [y/N]:
+   ```
+
+   Das sind die KI-Prognosemodelle. Sie laden **ca. 2,5 GB** herunter und dauern
+   entsprechend lange.
+
+   👉 **Empfehlung beim ersten Mal: einfach Enter drücken** (das bedeutet „nein").
+   Das Programm funktioniert komplett — nur der Prognose-Tab nutzt dann die
+   einfache Basislinie statt der KI. Du kannst die Modelle **jederzeit später**
+   nachinstallieren, siehe unten.
+
+   Wenn du sie sofort willst: `y` tippen und Enter.
+
+6. Am Ende muss dort stehen:
+
+   ```
+   All required components loaded successfully.
+
+   ===============================================================
+     Setup complete.
+
+     Start the app by double-clicking:  start.bat
+   ===============================================================
+   ```
+
+   ✅ Geschafft. Fenster mit einer beliebigen Taste schließen.
+
+> **Was ist da gerade passiert?** `install.bat` hat im Projektordner einen
+> versteckten Unterordner `.venv` angelegt — eine sogenannte „virtuelle
+> Umgebung". Das ist eine abgeschottete Mini-Python-Installation nur für dieses
+> Projekt. Vorteil: Es wird **nichts** an deinem System-Python verändert, und
+> wenn du den Projektordner löschst, ist auch wirklich alles wieder weg.
+
+---
+
+## Schritt 5: Das Programm starten
+
+**Doppelklick auf `start.bat`.**
+
+Es öffnet sich ein schwarzes Fenster, und nach ein paar Sekunden startet dein
+Browser automatisch mit der Adresse:
+
+```
+http://localhost:8520
+```
+
+Falls der Browser nicht von selbst aufgeht: einfach die Adresse oben von Hand
+in den Browser tippen.
+
+### Wichtig zum Betrieb
+
+- 🛑 **Das schwarze Fenster muss offen bleiben, solange du das Programm
+  benutzt.** Es *ist* der Server. Schließt du es, ist die Seite im Browser tot.
+- **Beenden:** Fenster schließen oder `Strg + C` darin drücken.
+- **Beim nächsten Mal:** einfach wieder `start.bat` doppelklicken. Schritt 1–4
+  brauchst du nie wieder.
+
+💡 **Tipp:** Rechtsklick auf `start.bat` → **„Senden an" → „Desktop (Verknüpfung
+erstellen)"**. Dann hast du einen Startknopf direkt auf dem Desktop.
+
+---
+
+## Schritt 6: Git installieren — für einfache Updates
+
+*Optional. Ab hier läuft das Programm bereits.*
+
+Bisher hast du das Projekt als ZIP. Für ein Update müsstest du jedes Mal ein
+neues ZIP laden, entpacken und deine `config.json` umkopieren. Mit **Git** wird
+daraus **ein einziger Befehl**.
 
 > **Was ist Git überhaupt?** Ein Programm, das Dateiänderungen mitschreibt —
 > eine Art unendliche Versionshistorie für Ordner. GitHub ist die Webseite, auf
 > der solche Ordner liegen. Du brauchst Git nur zum *Herunterladen* und
 > *Aktualisieren*; von der Versionsverwaltung selbst musst du nichts verstehen.
 
-#### B1: Git installieren
+### 6a: Git installieren
 
 **Download (wählt automatisch die richtige Variante für deinen PC):**
 
@@ -235,8 +396,8 @@ Einsteiger ohne Anleitung nicht wieder herauskommen (kein Menü, Schließen nur
 über kryptische Tastenkürzel).
 
 Klappe die Liste auf und wähle:
-- **„Use Visual Studio Code as Git's default editor"** — falls du VS Code
-  installiert hast (siehe weiter unten im Abschnitt VS Code), **oder**
+- **„Use Visual Studio Code as Git's default editor"** — falls du Schritt 1
+  gemacht hast, **oder**
 - **„Use Notepad as Git's default editor"** — der schlichte Windows-Editor. Tut
   es völlig und kann nicht schiefgehen.
 
@@ -278,9 +439,10 @@ Kommt stattdessen „nicht als interner oder externer Befehl … erkannt", war e
 Punkt ③ — Git noch einmal installieren und dort die mittlere Option wählen.
 Und: **das Fenster muss nach der Installation neu geöffnet worden sein.**
 
-#### B2: Das Projekt herunterladen („klonen")
+### 6b: Vom ZIP-Ordner auf eine Git-Version umsteigen
 
-Im Eingabeaufforderungs-Fenster:
+Du holst das Projekt einmalig neu — diesmal mit Git. Der alte ZIP-Ordner darf
+danach weg.
 
 ```cmd
 :: 1. Dorthin wechseln, wo das Projekt landen soll
@@ -288,21 +450,27 @@ cd /d C:\Projekte
 
 :: (Falls es den Ordner noch nicht gibt:  mkdir C:\Projekte  )
 
-:: 2. Projekt herunterladen — legt automatisch den Unterordner "TradingBot" an
+:: 2. Projekt holen — legt automatisch den Unterordner "TradingBot" an
 git clone https://github.com/Sungod3000/TradingBot.git
 
 :: 3. Hineinwechseln
 cd TradingBot
 ```
 
-Danach liegt alles in `C:\Projekte\TradingBot` — und du machst mit
-[Schritt 3](#schritt-3-installbat-ausführen) weiter, also `install.bat`.
+Damit der neue Ordner nicht bei null anfängt:
 
-💡 Wieder gilt: möglichst **kein** von OneDrive/Dropbox synchronisierter Ordner.
+1. Kopiere deine **`config.json`** aus dem alten ZIP-Ordner in den neuen
+   (überschreibt die mitgelieferte) — dann sind deine Einstellungen wieder da.
+2. Führe im neuen Ordner einmal **`install.bat`** aus.
+3. Danach kannst du den alten ZIP-Ordner löschen.
 
-#### B3: Später Updates holen
+> Den Ordner `.venv` musst du **nicht** mitkopieren — `install.bat` baut ihn neu.
+> Wenn du willst, kannst du auch `data/` mitnehmen; das ist nur der
+> Kurs-Zwischenspeicher und füllt sich sonst von selbst wieder.
 
-Das ist der eigentliche Gewinn. Eingabeaufforderung im Projektordner öffnen:
+### 6c: Ab jetzt: Updates holen
+
+Eingabeaufforderung im Projektordner öffnen:
 
 ```cmd
 cd /d C:\Projekte\TradingBot
@@ -330,151 +498,35 @@ git pull
 > ⚠️ Variante 2 wirft deine Änderungen **unwiderruflich** weg. Wenn du an
 > `config.json` hängst: vorher eine Kopie davon auf den Desktop legen.
 
-**Ohne Git aktualisieren** (also als ZIP-Nutzer) geht es auch: neues ZIP laden,
-entpacken, und deine `config.json` aus dem alten Ordner in den neuen kopieren.
-Den Ordner `.venv` musst du nicht retten — `install.bat` baut ihn neu.
+**Ohne Git aktualisieren** geht natürlich weiterhin: neues ZIP laden, entpacken,
+und deine `config.json` aus dem alten Ordner in den neuen kopieren.
 
 ---
 
-## Schritt 3: `install.bat` ausführen
+## Schritt 7: Ollama — für die Nachrichten-Stimmung
 
-1. Öffne den Projektordner im Windows-Explorer. Du solltest darin unter anderem
-   diese Dateien sehen:
+*Optional.*
 
-   ```
-   app.py
-   install.bat      ← die hier
-   start.bat
-   requirements.txt
-   ```
+Nur nötig, wenn du im **Signale-Tab** die Stimmungsbewertung von Nachrichten
+nutzen willst. Der Rest des Programms läuft auch ohne.
 
-2. **Doppelklicke auf `install.bat`.**
+1. Ollama herunterladen und installieren: **https://ollama.com/download**
+2. Danach in der Eingabeaufforderung ein kleines Sprachmodell holen:
 
-3. Falls ein blaues Fenster erscheint mit
-   **„Der Computer wurde durch Windows geschützt"**:
-   Das ist normal bei heruntergeladenen Dateien und kein Grund zur Sorge.
-   Klicke auf **„Weitere Informationen"** und dann auf **„Trotzdem ausführen"**.
-
-4. Jetzt läuft die Installation. Sie meldet sich in fünf Schritten:
-
-   ```
-   [1/5] Looking for Python 3.10+ ...
-   [2/5] Preparing virtual environment in .venv\ ...
-   [3/5] Updating pip ...
-   [4/5] Installing core packages (a few minutes on first run) ...
-   [5/5] Verifying the installation ...
+   ```cmd
+   ollama pull llama3.2:3b
    ```
 
-   Schritt 4 dauert am längsten (ein paar Minuten) — da werden rund 200 MB an
-   Paketen geladen. Viel Text, der durchrauscht, ist völlig normal.
-
-5. **Zwischenfrage:** Irgendwann wirst du gefragt:
-
-   ```
-   Install the AI forecast models now? [y/N]:
-   ```
-
-   Das sind die KI-Prognosemodelle. Sie laden **ca. 2,5 GB** herunter und dauern
-   entsprechend lange.
-
-   👉 **Empfehlung beim ersten Mal: einfach Enter drücken** (das bedeutet „nein").
-   Das Programm funktioniert komplett — nur der Prognose-Tab nutzt dann die
-   einfache Basislinie statt der KI. Du kannst die Modelle **jederzeit später**
-   nachinstallieren, siehe unten.
-
-   Wenn du sie sofort willst: `y` tippen und Enter.
-
-6. Am Ende muss dort stehen:
-
-   ```
-   All required components loaded successfully.
-
-   ===============================================================
-     Setup complete.
-
-     Start the app by double-clicking:  start.bat
-   ===============================================================
-   ```
-
-   ✅ Geschafft. Fenster mit einer beliebigen Taste schließen.
-
-> **Was ist da gerade passiert?** `install.bat` hat im Projektordner einen
-> versteckten Unterordner `.venv` angelegt — eine sogenannte „virtuelle
-> Umgebung". Das ist eine abgeschottete Mini-Python-Installation nur für dieses
-> Projekt. Vorteil: Es wird **nichts** an deinem System-Python verändert, und
-> wenn du den Projektordner löschst, ist auch wirklich alles wieder weg.
+Das Modell läuft komplett lokal — es werden keine Daten irgendwohin geschickt.
 
 ---
 
-## Schritt 4: Das Programm starten
+## Schritt 8: Die KI-Prognosemodelle
 
-**Doppelklick auf `start.bat`.**
+*Optional.*
 
-Es öffnet sich ein schwarzes Fenster, und nach ein paar Sekunden startet dein
-Browser automatisch mit der Adresse:
-
-```
-http://localhost:8520
-```
-
-Falls der Browser nicht von selbst aufgeht: einfach die Adresse oben von Hand
-in den Browser tippen.
-
-### Wichtig zum Betrieb
-
-- 🛑 **Das schwarze Fenster muss offen bleiben, solange du das Programm
-  benutzt.** Es *ist* der Server. Schließt du es, ist die Seite im Browser tot.
-- **Beenden:** Fenster schließen oder `Strg + C` darin drücken.
-- **Beim nächsten Mal:** einfach wieder `start.bat` doppelklicken. Schritt 1–3
-  brauchst du nie wieder.
-
-💡 **Tipp:** Rechtsklick auf `start.bat` → **„Senden an" → „Desktop (Verknüpfung
-erstellen)"**. Dann hast du einen Startknopf direkt auf dem Desktop.
-
----
-
-## Optional: Visual Studio Code installieren
-
-**Brauchst du nicht, um das Programm zu benutzen.** Interessant wird es, wenn du
-in die Einstellungen schauen, den Code lesen oder selbst etwas anpassen willst.
-Der Windows-Editor ist dafür schlecht geeignet — VS Code kann Syntax einfärben,
-Fehler anzeigen und Ordner übersichtlich darstellen. Und es ist kostenlos.
-
-### ➡️ [Visual Studio Code herunterladen (Windows)](https://code.visualstudio.com/sha/download?build=stable&os=win32-x64-user)
-
-Oder über die reguläre Seite: https://code.visualstudio.com/download
-
-**Installation:**
-
-1. Heruntergeladene `.exe` doppelklicken.
-2. Lizenz annehmen, **Weiter**.
-3. Bei den Zusatzaufgaben empfehle ich diese Haken:
-   ```
-   ☑ "Mit Code öffnen"-Aktion zum Kontextmenü von Windows-Explorer-Dateien hinzufügen
-   ☑ "Mit Code öffnen"-Aktion zum Kontextmenü von Windows-Explorer-Verzeichnissen hinzufügen
-   ☑ Zu PATH hinzufügen
-   ```
-   Damit kannst du jeden Ordner per Rechtsklick → **„Mit Code öffnen"** öffnen.
-4. **Installieren**, dann **Fertigstellen**.
-
-**Empfohlene Erweiterung für Python:**
-
-1. VS Code öffnen.
-2. Links in der Leiste auf das Symbol mit den vier Quadraten klicken
-   (Erweiterungen) — oder `Strg + Umschalt + X`.
-3. Oben `Python` eintippen.
-4. Bei der Erweiterung **„Python" von Microsoft** auf **Install** klicken.
-
-**Projekt öffnen:** Rechtsklick auf den Ordner `TradingBot` → **„Mit Code
-öffnen"**. Die interessanteste Datei zum Anpassen ist `config.json` — dort
-stehen Standard-Wertpapier, Zeiträume, Indikator-Einstellungen, Startkapital für
-Backtests und die Stichwortgruppen für den Signale-Tab.
-
----
-
-## Optional: Die KI-Prognosemodelle nachinstallieren
-
-Falls du bei Schritt 3 „nein" gesagt hast und die KI-Modelle jetzt doch möchtest:
+Falls du bei [Schritt 4](#schritt-4-installbat-ausführen) „nein" gesagt hast und
+die KI-Modelle jetzt doch möchtest:
 
 **Der einfache Weg:** Doppelklick auf `install.bat`, und bei der Frage nach den
 KI-Modellen diesmal `y` tippen.
@@ -490,22 +542,6 @@ Rechne mit **ca. 2,5 GB Download** und je nach Verbindung 10–30 Minuten. Beim
 allerersten *Benutzen* eines Modells werden dann noch einmal die eigentlichen
 Modellgewichte geladen (100–800 MB), die danach dauerhaft zwischengespeichert
 sind.
-
----
-
-## Optional: Ollama für die Nachrichten-Stimmung
-
-Nur nötig, wenn du im **Signale-Tab** die Stimmungsbewertung von Nachrichten
-nutzen willst. Der Rest des Programms läuft auch ohne.
-
-1. Ollama herunterladen und installieren: **https://ollama.com/download**
-2. Danach in der Eingabeaufforderung ein kleines Sprachmodell holen:
-
-   ```cmd
-   ollama pull llama3.2:3b
-   ```
-
-Das Modell läuft komplett lokal — es werden keine Daten irgendwohin geschickt.
 
 ---
 
@@ -545,7 +581,7 @@ streamlit run app.py --server.port 8520
 
 ### Windows (PowerShell)
 
-Identisch, nur die Aktivierung in Schritt 3 lautet:
+Identisch, nur die Aktivierung in Befehl 3 lautet:
 
 ```powershell
 .venv\Scripts\Activate.ps1
@@ -574,7 +610,7 @@ streamlit run app.py --server.port 8520
 
 ---
 
-## 🔧 Problembehebung
+## Problembehebung
 
 ### 1. `'python' ist nicht als interner oder externer Befehl … erkannt`
 
