@@ -2,8 +2,7 @@
   "data": {
     "provider": "yfinance",
     "default_ticker": "SPY",
-    "default_start": "2020-01-01",
-    "default_end": "2026-01-01",
+    "default_window_days": 90,
     "default_interval": "1d",
     "alpha_vantage_api_key_env": "ALPHAVANTAGE_API_KEY",
     "cache_db_path": "data/cache.sqlite"
@@ -34,8 +33,21 @@
   },
   "signals": {
     "keyword_sets": {
-      "ai_hype":         ["artificial intelligence", "ChatGPT", "AI stocks"],
-      "recession_fears": ["recession", "layoffs", "unemployment"]
+      "hydrogen": [
+        "hydrogen",
+        "green hydrogen",
+        "fuel cell"
+      ],
+      "ai_hype": [
+        "artificial intelligence",
+        "ChatGPT",
+        "AI stocks"
+      ],
+      "recession_fears": [
+        "recession",
+        "layoffs",
+        "unemployment"
+      ]
     },
     "trends": {
       "geo": "",
@@ -43,26 +55,148 @@
     },
     "news": {
       "source": "gdelt",
-      "max_results_per_query": 250
+      "max_results_per_query": 250,
+      "rate_limit_sleep_sec": 15,
+      "request_timeout_sec": 60,
+      "default_lookback_days": 7,
+      "min_articles_per_query": 10,
+      "max_lookback_days": 90,
+      "allowed_languages": ["english", "german"]
     },
     "sentiment": {
       "provider": "ollama",
       "ollama_url": "http://localhost:11434",
-      "ollama_model": "llama3.2:3b",
+      "ollama_model": "gemma4:e4b",
       "batch_size": 8
     }
   },
   "forecast": {
-    "default_model": "kronos_stub",
+    "default_model": "kronos",
     "default_horizon": 30,
     "walk_forward": {
       "step": 5,
       "train_window": 252
     },
+    "reliability": {
+      "default_models": ["naive_drift"],
+      "default_horizons": [1, 5, 10, 21, 63, 126, 252],
+      "default_step": 21,
+      "default_train_window": 252,
+      "default_bootstrap_n": 500
+    },
     "models": {
-      "kronos_stub":  { "label": "Kronos (stub)" },
-      "timesfm_stub": { "label": "TimesFM (stub)" },
-      "naive_drift":  { "label": "Naive drift" }
+      "kronos": {
+        "label": "Kronos (NeoQuasar/Kronos-base)",
+        "model_repo": "NeoQuasar/Kronos-base",
+        "tokenizer_repo": "NeoQuasar/Kronos-Tokenizer-base",
+        "max_context": 512,
+        "sample_count": 10,
+        "temperature": 1.0,
+        "top_p": 0.9
+      },
+      "timesfm": {
+        "label": "TimesFM 2.5 (google/timesfm-2.5-200m)",
+        "model_repo": "google/timesfm-2.5-200m-transformers",
+        "max_horizon": 128
+      },
+      "naive_drift": {
+        "label": "Naive drift (baseline)"
+      }
+    },
+    "model_registry": {
+      "_comment": "All known TS foundation models, integrated or not. The download script pre-fetches weights for entries with downloadable=true. Only entries also present under .models above are wired into the UI.",
+      "kronos_mini": {
+        "repo": "NeoQuasar/Kronos-mini",
+        "params_m": 4.1, "license": "MIT", "library": "vendored",
+        "integrated": true, "downloadable": false,
+        "note": "Same code path as Kronos-base; switch by editing models.kronos.model_repo."
+      },
+      "kronos_small": {
+        "repo": "NeoQuasar/Kronos-small",
+        "params_m": 24.7, "license": "MIT", "library": "vendored",
+        "integrated": true, "downloadable": false,
+        "note": "Previous default; lighter alternative to base."
+      },
+      "kronos_base": {
+        "repo": "NeoQuasar/Kronos-base",
+        "params_m": 93.0, "license": "MIT", "library": "vendored",
+        "integrated": true, "downloadable": true,
+        "note": "Current default. Auto-downloads on first prediction; pre-warm via scripts/download_models.py."
+      },
+      "timesfm_2_5_200m": {
+        "repo": "google/timesfm-2.5-200m-transformers",
+        "params_m": 231.3, "license": "Apache-2.0", "library": "transformers",
+        "integrated": true, "downloadable": true,
+        "note": "Current default for TimesFM."
+      },
+      "chronos_bolt_base": {
+        "repo": "amazon/chronos-bolt-base",
+        "params_m": 200.0, "license": "Apache-2.0", "library": "chronos-forecasting",
+        "integrated": false, "downloadable": true,
+        "note": "Amazon's flagship TS foundation model. Different architecture (T5-based), needs its own forecaster module."
+      },
+      "moirai_1_1_large": {
+        "repo": "Salesforce/moirai-1.1-R-large",
+        "params_m": 311.0, "license": "CC-BY-NC-4.0", "library": "uni2ts/transformers",
+        "integrated": false, "downloadable": false,
+        "note": "Salesforce's largest Moirai. Skip auto-download: CC-BY-NC-4.0 is NON-COMMERCIAL only — only suitable for personal research, do not enable in commercial deployments."
+      }
+    }
+  },
+  "screener": {
+    "universe": [
+      "AAPL",
+      "MSFT",
+      "NVDA",
+      "GOOGL",
+      "META",
+      "AMZN",
+      "TSLA",
+      "JPM",
+      "XOM",
+      "JNJ"
+    ],
+    "default_ruleset": [
+      {
+        "name": "positive_fcf"
+      },
+      {
+        "name": "revenue_growth",
+        "min_pct": 0.1
+      },
+      {
+        "name": "eps_growth",
+        "min_pct": 0.05
+      },
+      {
+        "name": "debt_below",
+        "max_de": 1.5
+      },
+      {
+        "name": "below_sma200"
+      },
+      {
+        "name": "distance_to_sma200",
+        "min_pct": -0.25,
+        "max_pct": -0.02
+      }
+    ]
+  },
+  "macro": {
+    "sector_lookback_days": 63,
+    "sector_benchmark": "SPY"
+  },
+  "scoring": {
+    "weights": {
+      "fundamental": 1.0,
+      "technical": 1.0,
+      "sentiment": 0.5,
+      "macro": 0.5,
+      "risk": 1.0
+    },
+    "traffic_light": {
+      "green": 0.7,
+      "yellow": 0.4
     }
   }
 }

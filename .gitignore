@@ -16,6 +16,9 @@ env/
 # Local data and runtime artifacts
 data/
 outputs/
+factor_screener/cache/
+factor_screener/output/
+scripts/_screenshots/
 *.sqlite
 *.sqlite-journal
 app.log

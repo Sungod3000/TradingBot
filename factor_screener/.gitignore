@@ -1,0 +1,5 @@
+# Laufzeit-Artefakte des Faktor-Screeners
+cache/
+output/
+__pycache__/
+*.pyc

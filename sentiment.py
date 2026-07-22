@@ -9,11 +9,17 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Callable
 
 import pandas as pd
 import requests
 
 from database import read_sentiment, upsert_sentiment
+
+# Callback fired after each article is scored:
+#   callback(partial_scored_df, scored_count, total_count)
+# Used by the UI to stream results into a live-updating table.
+ProgressCallback = Callable[[pd.DataFrame, int, int], None]
 
 
 _PROMPT_TEMPLATE = (
@@ -65,8 +71,14 @@ def score_articles(
     ollama_url: str,
     cache_db: Path,
     batch_size: int = 8,  # reserved for future parallelism; Ollama is single-threaded by default
+    progress_callback: ProgressCallback | None = None,
 ) -> pd.DataFrame:
-    """Annotate articles with sentiment columns, using cache to avoid re-scoring."""
+    """Annotate articles with sentiment columns, using cache to avoid re-scoring.
+
+    `progress_callback`, when set, is invoked after each row with the partial
+    DataFrame (containing only the rows scored so far), the count, and the
+    total. Used by the UI to stream results into a live-updating table.
+    """
     if articles.empty:
         out = articles.copy()
         for col in ["score", "label", "reasoning"]:
@@ -84,28 +96,35 @@ def score_articles(
     scores: list[float] = []
     labels: list[str] = []
     reasonings: list[str] = []
+    total = len(articles)
 
-    for _, row in articles.iterrows():
+    for i, (_, row) in enumerate(articles.iterrows(), start=1):
         url = str(row["url"])
         if url in cached_by_url:
             r = cached_by_url[url]
             scores.append(float(r["score"]))
             labels.append(str(r["label"]))
             reasonings.append(str(r["reasoning"] or ""))
-            continue
+        else:
+            result = _score_one(str(row["title"]), model=model, ollama_url=ollama_url)
+            upsert_sentiment(
+                cache_db,
+                article_url=url,
+                model=model,
+                score=result["score"],
+                label=result["label"],
+                reasoning=result["reasoning"],
+            )
+            scores.append(result["score"])
+            labels.append(result["label"])
+            reasonings.append(result["reasoning"])
 
-        result = _score_one(str(row["title"]), model=model, ollama_url=ollama_url)
-        upsert_sentiment(
-            cache_db,
-            article_url=url,
-            model=model,
-            score=result["score"],
-            label=result["label"],
-            reasoning=result["reasoning"],
-        )
-        scores.append(result["score"])
-        labels.append(result["label"])
-        reasonings.append(result["reasoning"])
+        if progress_callback is not None:
+            partial = articles.iloc[:i].copy()
+            partial["score"] = scores
+            partial["label"] = labels
+            partial["reasoning"] = reasonings
+            progress_callback(partial, i, total)
 
     out = articles.copy()
     out["score"] = scores

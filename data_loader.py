@@ -81,6 +81,41 @@ def fetch_alpha_vantage(ticker: str, api_key: str) -> pd.DataFrame:
     return _normalize(df)
 
 
+# Per-interval tolerance for "is the cache complete enough?". Generous
+# enough to absorb weekends/holidays at the edges, tight enough to catch a
+# stale partial load (e.g., a 5-bar leftover sitting inside a 90-day window).
+_CACHE_GAP_TOLERANCE_DAYS = {"1d": 7, "1wk": 21, "1mo": 90, "1h": 2}
+
+
+def _cache_covers_window(
+    cached: pd.DataFrame, start: str, end: str, interval: str
+) -> bool:
+    """True iff the cached frame covers [start, end] without a large gap.
+
+    Bug guard: the old code returned the cache whenever it was non-empty,
+    which meant any prior partial load (e.g. one interrupted at 5 bars) would
+    pin the UI to those 5 bars forever. Here we check that the cached range
+    actually reaches both edges of the requested window (within tolerance,
+    so a Monday `start` lining up with a Tuesday cache_min is fine).
+
+    `end` is clamped to today's wall clock so a future `end` (a date later
+    than what any provider could possibly have) doesn't force a refetch on
+    every call.
+    """
+    if cached.empty:
+        return False
+    start_ts = pd.Timestamp(start)
+    end_ts = pd.Timestamp(end)
+    today = pd.Timestamp.today().normalize()
+    effective_end = min(end_ts, today)
+    tol = pd.Timedelta(days=_CACHE_GAP_TOLERANCE_DAYS.get(interval, 7))
+    if cached.index.min() - start_ts > tol:
+        return False
+    if effective_end - cached.index.max() > tol:
+        return False
+    return True
+
+
 def load_ohlcv(
     ticker: str,
     start: str,
@@ -93,15 +128,15 @@ def load_ohlcv(
 ) -> pd.DataFrame:
     """Load OHLCV bars, caching across calls.
 
-    Cache strategy is intentionally simple: if the requested window is fully
-    covered by what we already have on disk and force_refresh is False, serve
-    from cache. Otherwise re-download the window and upsert.
+    Cache strategy: if the requested window is fully covered by what we
+    already have on disk and force_refresh is False, serve from cache.
+    Otherwise re-download the window and upsert.
     """
     provider = provider.lower()
 
     if not force_refresh:
         cached = read_bars(cache_db, provider, ticker, interval, start, end)
-        if not cached.empty:
+        if _cache_covers_window(cached, start, end, interval):
             return cached
 
     if provider == "yfinance":

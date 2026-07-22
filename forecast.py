@@ -1,17 +1,15 @@
-"""AI time-series forecasters: dispatcher + deterministic stubs.
+"""AI time-series forecasters: dispatcher + lightweight baseline.
 
-The real Kronos / Google TimesFM integrations are deferred. This module
-ships stable signatures (`predict`, `walk_forward_evaluate`) so the UI and
-config can be built out today; the stubs return reproducible synthetic
-predictions so the Forecast tab is fully interactive end-to-end.
+This module owns the public surface (`predict`, `walk_forward_evaluate`,
+`ForecastResult`, `WalkForwardResult`) and ships one in-tree baseline
+(`naive_drift`). Real heavy-weight models live in sibling modules and are
+imported lazily inside their dispatch wrappers to avoid a circular import:
 
-Internal stubs:
-- naive_drift  — linear extrapolation of recent slope (no randomness)
-- kronos_stub  — random walk with drift, seeded from the input DataFrame
-- timesfm_stub — like kronos_stub plus mild mean-reversion, different seed
+- `kronos`  → forecast_kronos.predict_kronos   (vendored Kronos-small)
+- `timesfm` → forecast_timesfm.predict_timesfm (TimesFM 2.5 via transformers)
 
-All stubs accept an OHLCV DataFrame with a DateTimeIndex and return future
-timestamps derived from the index frequency.
+Both download model weights from HuggingFace on first use and cache them
+under ~/.cache/huggingface/hub.
 """
 
 from __future__ import annotations
@@ -157,15 +155,6 @@ def _recent_returns(close: pd.Series, window: int = _RECENT_WINDOW) -> np.ndarra
     return rets
 
 
-def _seed_from_df(df: pd.DataFrame, offset: int = 0) -> int:
-    """Deterministic seed derived from the input data so identical inputs
-    yield identical stub outputs (essential for reproducible UI / tests)."""
-    last_ts = str(df.index.max())
-    last_close = round(float(df["Close"].iloc[-1]), 4)
-    raw = hash((last_ts, last_close, offset))
-    return raw & 0xFFFFFFFF
-
-
 def _compute_metrics(
     pred_vs_actual: pd.DataFrame,
     full_df: pd.DataFrame,
@@ -231,67 +220,69 @@ def _predict_naive_drift(df: pd.DataFrame, horizon: int) -> ForecastResult:
     )
 
 
-def _predict_kronos_stub(df: pd.DataFrame, horizon: int) -> ForecastResult:
-    """Random walk with drift, seeded from input so output is deterministic."""
-    close = df["Close"]
-    last = float(close.iloc[-1])
-    rets = _recent_returns(close)
-    drift = float(np.mean(rets))
-    vol = float(np.std(rets)) if np.std(rets) > 1e-9 else 0.01
+def _predict_kronos(df: pd.DataFrame, horizon: int) -> ForecastResult:
+    """Run Kronos in a subprocess (see forecast_runner.py for the why)."""
+    return _run_in_subprocess(df, "kronos", horizon)
 
-    rng = np.random.default_rng(_seed_from_df(df, offset=1))
-    shocks = rng.normal(loc=drift, scale=vol, size=horizon)
-    log_path = np.cumsum(shocks)
-    point = last * np.exp(log_path)
 
-    future_idx = _future_index(df, horizon)
-    steps = np.arange(1, horizon + 1)
-    band = vol * last * np.sqrt(steps)
+def _predict_timesfm(df: pd.DataFrame, horizon: int) -> ForecastResult:
+    """Run TimesFM in a subprocess (see forecast_runner.py for the why)."""
+    return _run_in_subprocess(df, "timesfm", horizon)
+
+
+def _run_in_subprocess(df: pd.DataFrame, model_name: str, horizon: int) -> ForecastResult:
+    """Invoke forecast_runner.py as a child process and reconstruct the result.
+
+    Streamlit can't safely import torch alongside TA-Lib on Windows: the two
+    ship conflicting OpenMP/MKL DLLs and can abort the process silently.
+    Isolating torch in a fresh process side-steps the whole class of
+    conflicts and keeps the Streamlit process lean.
+    """
+    import pickle
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory(prefix="forecast_") as tmpdir:
+        in_path = Path(tmpdir) / "input.pkl"
+        out_path = Path(tmpdir) / "output.pkl"
+        with in_path.open("wb") as f:
+            pickle.dump(df, f, protocol=5)
+
+        cmd = [
+            sys.executable, "-m", "forecast_runner",
+            "--model", model_name,
+            "--input", str(in_path),
+            "--output", str(out_path),
+            "--horizon", str(horizon),
+        ]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+
+        if not out_path.exists():
+            raise RuntimeError(
+                f"forecast_runner produced no output. exit={proc.returncode}.\n"
+                f"stderr:\n{proc.stderr[-2000:]}"
+            )
+        with out_path.open("rb") as f:
+            payload = pickle.load(f)
+
+    if "error" in payload:
+        raise RuntimeError(
+            f"forecast_runner ({model_name}) failed:\n{payload['error']}"
+        )
 
     return ForecastResult(
-        predictions=pd.Series(point, index=future_idx, name="prediction"),
-        lower=pd.Series(point - band, index=future_idx, name="lower"),
-        upper=pd.Series(point + band, index=future_idx, name="upper"),
-        model_name="kronos_stub",
-    )
-
-
-def _predict_timesfm_stub(df: pd.DataFrame, horizon: int) -> ForecastResult:
-    """Mean-reverting random walk, seeded differently from kronos so the two
-    stubs look visibly different on the same input."""
-    close = df["Close"]
-    last = float(close.iloc[-1])
-    rets = _recent_returns(close)
-    drift = float(np.mean(rets))
-    vol = float(np.std(rets)) if np.std(rets) > 1e-9 else 0.01
-    # Long-run anchor: median of the recent window.
-    anchor = float(close.tail(_RECENT_WINDOW).median())
-
-    rng = np.random.default_rng(_seed_from_df(df, offset=2))
-    point = np.zeros(horizon)
-    price = last
-    reversion = 0.05  # gentle pull toward anchor each bar
-    for i in range(horizon):
-        pull = reversion * (anchor - price) / max(anchor, 1e-9)
-        shock = rng.normal(loc=drift + pull, scale=vol)
-        price = price * math.exp(shock)
-        point[i] = price
-
-    future_idx = _future_index(df, horizon)
-    steps = np.arange(1, horizon + 1)
-    band = vol * last * np.sqrt(steps)
-
-    return ForecastResult(
-        predictions=pd.Series(point, index=future_idx, name="prediction"),
-        lower=pd.Series(point - band, index=future_idx, name="lower"),
-        upper=pd.Series(point + band, index=future_idx, name="upper"),
-        model_name="timesfm_stub",
+        predictions=payload["predictions"],
+        lower=payload["lower"],
+        upper=payload["upper"],
+        model_name=payload["model_name"],
     )
 
 
 # Dispatch table — keep keys aligned with config.json -> forecast.models.
 _DISPATCH: dict[str, Callable[[pd.DataFrame, int], ForecastResult]] = {
-    "naive_drift":  _predict_naive_drift,
-    "kronos_stub":  _predict_kronos_stub,
-    "timesfm_stub": _predict_timesfm_stub,
+    "naive_drift": _predict_naive_drift,
+    "kronos":      _predict_kronos,
+    "timesfm":     _predict_timesfm,
 }

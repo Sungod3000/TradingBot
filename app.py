@@ -1,6 +1,8 @@
 """Streamlit entrypoint.
 
 Run via `streamlit run app.py` or via the `start.bat` launcher.
+Forecast tab work runs in a subprocess (see forecast_subprocess.py), so
+the Streamlit process itself doesn't need torch.
 """
 
 from __future__ import annotations

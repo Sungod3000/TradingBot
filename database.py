@@ -1,10 +1,11 @@
 """SQLite cache layer.
 
-Stores four kinds of data in one cache file:
+Stores five kinds of data in one cache file:
 - `ohlcv`: price bars keyed by (provider, ticker, interval, ts)
 - `trends_cache`: Google Trends interest by (keyword, geo, date)
 - `news_cache`: GDELT articles keyed by (query_hash, article_url)
 - `sentiment_cache`: LLM scores keyed by (article_url, model)
+- `fundamentals_cache`: yfinance fundamentals snapshot per ticker
 
 Repeated requests for the same window read from disk instead of hitting the
 external service.
@@ -12,6 +13,7 @@ external service.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -70,6 +72,31 @@ CREATE TABLE IF NOT EXISTS sentiment_cache (
 );
 """
 
+FUNDAMENTALS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS fundamentals_cache (
+    ticker      TEXT PRIMARY KEY,
+    fetched_at  TEXT NOT NULL,
+    data_json   TEXT NOT NULL
+);
+"""
+
+FORECAST_BACKTEST_SCHEMA = """
+CREATE TABLE IF NOT EXISTS forecast_backtest_results (
+    run_key       TEXT PRIMARY KEY,
+    ticker        TEXT NOT NULL,
+    interval      TEXT NOT NULL,
+    data_start    TEXT NOT NULL,
+    data_end      TEXT NOT NULL,
+    model         TEXT NOT NULL,
+    horizons      TEXT NOT NULL,
+    step          INTEGER NOT NULL,
+    train_window  INTEGER NOT NULL,
+    bootstrap_n   INTEGER NOT NULL,
+    created_at    TEXT NOT NULL,
+    payload       BLOB NOT NULL
+);
+"""
+
 
 def _connect(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -79,6 +106,8 @@ def _connect(db_path: Path) -> sqlite3.Connection:
         cur.execute(TRENDS_SCHEMA)
         cur.execute(NEWS_SCHEMA)
         cur.execute(SENTIMENT_SCHEMA)
+        cur.execute(FUNDAMENTALS_SCHEMA)
+        cur.execute(FORECAST_BACKTEST_SCHEMA)
     conn.commit()
     return conn
 
@@ -354,3 +383,127 @@ def read_sentiment(
             params=(*urls, model),
         )
     return df
+
+
+def upsert_fundamentals(db_path: Path, ticker: str, data: dict) -> None:
+    """Cache a fundamentals snapshot under the ticker key."""
+    with closing(_connect(db_path)) as conn, closing(conn.cursor()) as cur:
+        cur.execute(
+            """
+            INSERT INTO fundamentals_cache (ticker, fetched_at, data_json)
+            VALUES (?, ?, ?)
+            ON CONFLICT(ticker) DO UPDATE SET
+                fetched_at=excluded.fetched_at, data_json=excluded.data_json
+            """,
+            (ticker, pd.Timestamp.utcnow().isoformat(), json.dumps(data, default=str)),
+        )
+        conn.commit()
+
+
+def read_fundamentals(
+    db_path: Path,
+    ticker: str,
+    max_age_hours: int | None = None,
+) -> dict | None:
+    """Read a cached fundamentals snapshot.
+
+    Returns None if not present, or if `max_age_hours` is set and the
+    cached entry is older than that threshold.
+    """
+    if not db_path.exists():
+        return None
+    with closing(_connect(db_path)) as conn, closing(conn.cursor()) as cur:
+        cur.execute(
+            "SELECT fetched_at, data_json FROM fundamentals_cache WHERE ticker = ?",
+            (ticker,),
+        )
+        row = cur.fetchone()
+    if not row:
+        return None
+    fetched_at_str, data_json = row
+    if max_age_hours is not None:
+        fetched_at = pd.Timestamp(fetched_at_str)
+        # Make both timezone-aware UTC for comparison.
+        if fetched_at.tzinfo is None:
+            fetched_at = fetched_at.tz_localize("UTC")
+        age = pd.Timestamp.utcnow().tz_convert("UTC") - fetched_at
+        if age > pd.Timedelta(hours=max_age_hours):
+            return None
+    try:
+        return json.loads(data_json)
+    except (TypeError, ValueError):
+        return None
+
+
+def clear_fundamentals_cache(db_path: Path) -> int:
+    """Drop every cached fundamentals row. Returns rows deleted."""
+    if not db_path.exists():
+        return 0
+    with closing(_connect(db_path)) as conn, closing(conn.cursor()) as cur:
+        cur.execute("DELETE FROM fundamentals_cache")
+        deleted = cur.rowcount
+        conn.commit()
+    return deleted
+
+
+def upsert_forecast_backtest(
+    db_path: Path,
+    run_key: str,
+    ticker: str,
+    interval: str,
+    data_start: str,
+    data_end: str,
+    model: str,
+    horizons: list[int],
+    step: int,
+    train_window: int,
+    bootstrap_n: int,
+    payload: bytes,
+) -> None:
+    """Cache one (ticker, model, params) backtest run.
+
+    `payload` is a pickled dict[int, HorizonReport] — the caller decides
+    serialization (we keep this layer opaque about result internals).
+    """
+    with closing(_connect(db_path)) as conn, closing(conn.cursor()) as cur:
+        cur.execute(
+            """
+            INSERT INTO forecast_backtest_results (
+                run_key, ticker, interval, data_start, data_end, model,
+                horizons, step, train_window, bootstrap_n, created_at, payload
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(run_key) DO UPDATE SET
+                created_at=excluded.created_at,
+                payload=excluded.payload
+            """,
+            (
+                run_key, ticker, interval, data_start, data_end, model,
+                ",".join(str(h) for h in horizons), step, train_window, bootstrap_n,
+                pd.Timestamp.utcnow().isoformat(), payload,
+            ),
+        )
+        conn.commit()
+
+
+def read_forecast_backtest(db_path: Path, run_key: str) -> bytes | None:
+    """Return the cached payload bytes for this run_key, or None."""
+    if not db_path.exists():
+        return None
+    with closing(_connect(db_path)) as conn, closing(conn.cursor()) as cur:
+        cur.execute(
+            "SELECT payload FROM forecast_backtest_results WHERE run_key = ?",
+            (run_key,),
+        )
+        row = cur.fetchone()
+    return row[0] if row else None
+
+
+def clear_forecast_backtest_cache(db_path: Path) -> int:
+    """Drop every cached backtest row. Returns rows deleted."""
+    if not db_path.exists():
+        return 0
+    with closing(_connect(db_path)) as conn, closing(conn.cursor()) as cur:
+        cur.execute("DELETE FROM forecast_backtest_results")
+        deleted = cur.rowcount
+        conn.commit()
+    return deleted

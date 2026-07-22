@@ -1,5 +1,13 @@
 # Project: Minimal Open-Source Trading Research Workbench
 
+> **Looking for the module map?** See [`ARCHITECTURE.md`](ARCHITECTURE.md) —
+> it lists all ten subsystems (Data Provider, Screener, Fundamentals,
+> Technical, Strategy, Backtest, Sentiment, Macro, Scoring, UI), maps each to
+> existing or planned files, and tags every capability as `mvp_ready`,
+> `needs_operationalization`, `needs_data_source`, `implemented`, or
+> `planned`. This file (`PROJECT.md`) stays focused on philosophy and MVP
+> goals.
+
 ## Goal
 
 Build a lightweight local trading research environment that behaves like a simplified open-source TradingView.
