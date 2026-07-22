@@ -1,95 +1,612 @@
 # Trading Research Workbench
 
-A lightweight local trading research environment — think simplified open-source TradingView.
+> 🇬🇧 English version: [README.en.md](README.en.md)
 
-Streamlit UI, Plotly candlestick charts, Backtrader behind an adapter, SQLite cache for OHLCV.
-Designed to be **understandable, hackable, and AI-coding friendly**.
+**Eine schlanke, lokal laufende Umgebung für Aktien-Research — im Prinzip ein
+vereinfachtes, quelloffenes TradingView für den eigenen PC.**
+
+Kerzencharts, technische Indikatoren, Backtests von Handelsstrategien,
+Nachrichten-Stimmung und KI-Kursprognosen — alles in einer Oberfläche im
+Browser, alles auf deinem Rechner. Keine Anmeldung, kein Abo, kein API-Schlüssel
+nötig.
+
+Gebaut mit Streamlit (Oberfläche), Plotly (Charts), Backtrader (Backtests) und
+SQLite (lokaler Zwischenspeicher). Der Code ist bewusst **verständlich,
+hackbar und für Einsteiger nachvollziehbar** gehalten.
 
 ![Trading Research Workbench](docs/screenshot.png)
 
-## What it does
+> ⚠️ **Wichtiger Hinweis:** Dieses Projekt ist eine Lern- und Forschungsumgebung.
+> Es ist keine Anlageberatung, handelt nicht automatisch und ist nicht mit einem
+> Broker verbunden. Kursprognosen von KI-Modellen sind interessant zum
+> Experimentieren — aber keine Grundlage für echte Kaufentscheidungen.
 
-The main area is organized into three tabs that share a single sidebar of inputs.
+---
 
-**Chart tab**
-- Pick a ticker (any symbol yfinance / Alpha Vantage supports — stocks, ETFs, indices, crypto).
-- Download historical OHLCV bars, cached locally in SQLite.
-- Toggle technical indicators (SMA, EMA, RSI, MACD, Bollinger, Momentum, Stochastic, ATR) — overlays on the price pane, oscillators in their own sub-panels.
-- Run rule-based strategies (SMA Cross, RSI Reversion, MACD Cross) via Backtrader.
-- See entry / exit triangles directly on the candles, plus return / Sharpe / drawdown / win-rate metrics and a full trade log.
+## Was das Programm kann
 
-**Signals tab**
-- Pull alternative-data signals for named keyword sets defined in `config.json`: Google Trends interest-over-time (via `pytrends`) and news articles (GDELT 2.0).
-- Score news sentiment locally with an Ollama LLM (default `llama3.2:3b`) — results are cached in SQLite so re-runs are cheap.
+Die Oberfläche besteht aus drei Reitern (Tabs), die sich eine gemeinsame
+Seitenleiste für die Eingaben teilen.
 
-**Forecast tab** *(scaffolding — stubs today, real models later)*
-- Pick an AI time-series model (Kronos stub, TimesFM stub, naive-drift baseline), set a horizon and walk-forward step.
-- **Predict** renders a forward forecast with a confidence band on top of the recent close history.
-- **Walk-forward backtest** slides a train/test window through history and reports MAE / RMSE / MAPE / directional accuracy plus a predicted-vs-actual chart.
-- Stubs are deterministic (seeded from the input data) so the UI is fully interactive today; real Kronos and Google TimesFM integrations slot into the dispatcher without UI changes.
+### 📈 Chart-Tab
 
-## Quick start
+- Beliebiges Wertpapier auswählen — Aktien, ETFs, Indizes und Kryptowährungen,
+  alles was Yahoo Finance kennt (z. B. `AAPL`, `SPY`, `BTC-USD`).
+- Historische Kursdaten herunterladen; sie werden lokal in einer SQLite-Datei
+  zwischengespeichert, damit der zweite Aufruf sofort geht.
+- Technische Indikatoren zuschalten: SMA, EMA, RSI, MACD, Bollinger-Bänder,
+  Momentum, Stochastik, ATR — Overlays direkt auf den Kerzen, Oszillatoren in
+  eigenen Unterfenstern.
+- Regelbasierte Strategien testen (SMA-Kreuzung, RSI-Rückkehr, MACD-Kreuzung).
+- Ein- und Ausstiege werden als Dreiecke direkt in den Chart gezeichnet, dazu
+  gibt es Rendite, Sharpe-Verhältnis, maximalen Rückgang, Trefferquote und eine
+  vollständige Liste aller Trades.
 
-```bash
-conda create -n equity-research python=3.11 -y
-conda activate equity-research
-conda install -c conda-forge ta-lib -y
-pip install streamlit plotly backtrader yfinance scikit-learn pandas numpy requests pytrends
+### 📰 Signale-Tab
+
+- Alternative Datenquellen zu selbst definierten Stichwortgruppen (festgelegt in
+  `config.json`): Google-Trends-Suchinteresse (über `pytrends`) und
+  Nachrichtenartikel (GDELT 2.0).
+- Die Stimmung der Nachrichten wird **lokal** von einem Sprachmodell über Ollama
+  bewertet (Standard: `llama3.2:3b`). Ergebnisse werden zwischengespeichert.
+
+### 🔮 Prognose-Tab
+
+- Auswahl eines KI-Zeitreihenmodells:
+  - **Kronos** (NeoQuasar/Kronos-small) — ein auf Kerzendaten trainiertes Modell
+  - **TimesFM 2.5** (google/timesfm-2.5-200m) — Googles Zeitreihen-Modell
+  - **Naive-Drift** — eine einfache Basislinie zum Gegenrechnen
+- Die Modellgewichte werden beim ersten Gebrauch von HuggingFace geladen
+  (ca. 100 MB für Kronos, ca. 800 MB für TimesFM) und danach zwischengespeichert.
+- **Vorhersage** zeichnet eine Prognose mit Unsicherheitsband über den bisherigen
+  Kursverlauf.
+- **Walk-Forward-Backtest** schiebt ein Trainings-/Testfenster durch die
+  Vergangenheit und misst MAE, RMSE, MAPE und Richtungstrefferquote.
+
+> Die KI-Modelle sind **optional**. Ohne sie funktioniert alles andere ganz
+> normal; im Prognose-Tab bleibt dann die Naive-Drift-Basislinie übrig.
+
+---
+
+# 🚀 Installation — Schritt für Schritt
+
+Diese Anleitung ist für **Windows 10/11** und setzt **keinerlei
+Programmierkenntnisse** voraus. Du musst nichts kompilieren, kein Anaconda/Conda
+installieren und keine Systembibliotheken einrichten.
+
+**Das Einzige, was du selbst installieren musst, ist Python.** Alles Weitere
+erledigt die mitgelieferte `install.bat`.
+
+Rechne mit etwa **10–15 Minuten**, das meiste davon Wartezeit beim Herunterladen.
+
+---
+
+## Schritt 1: Python installieren
+
+### Welche Version?
+
+👉 **Empfohlen: Python 3.13.14**
+
+**Direkter Download-Link (Windows, 64-Bit — das haben über 99 % aller PCs):**
+
+### ➡️ [python-3.13.14-amd64.exe herunterladen](https://www.python.org/ftp/python/3.13.14/python-3.13.14-amd64.exe)
+
+<sub>Falls du ein Windows-Gerät mit ARM-Prozessor hast (z. B. Surface Pro X oder ein
+Snapdragon-Notebook): [python-3.13.14-arm64.exe](https://www.python.org/ftp/python/3.13.14/python-3.13.14-arm64.exe)</sub>
+
+**Warum genau 3.13 und nicht die allerneueste Version?**
+Genau diese Version ist mit diesem Projekt vollständig getestet worden. Python
+3.14 gibt es zwar schon und es würde voraussichtlich auch laufen — aber bei ganz
+frischen Python-Versionen hinken manche Zusatzpakete ein paar Monate hinterher.
+3.13 ist der „langweilige, zuverlässige" Stand, und genau den willst du hier.
+Ältere Versionen als 3.10 funktionieren **nicht**.
+
+### Die Installation — und die eine Sache, die man nicht vergessen darf
+
+1. Lade die Datei über den Link oben herunter und **doppelklicke** sie.
+
+2. 🛑 **STOPP — das ist der wichtigste Moment der ganzen Anleitung.**
+
+   Ganz **unten** im ersten Fenster des Installers sind zwei Kästchen. Setze
+   einen Haken bei:
+
+   ```
+   ☑ Add python.exe to PATH
+   ```
+
+   (auf Deutsch manchmal „Python zu PATH hinzufügen")
+
+   **Warum ist das so wichtig?** „PATH" ist die Liste der Orte, an denen Windows
+   nach Programmen sucht. Ohne diesen Haken ist Python zwar installiert, aber
+   Windows findet es nicht — und `install.bat` bricht mit der Meldung ab, dass
+   kein Python gefunden wurde. Das ist mit Abstand der häufigste Fehler.
+
+   Der Haken ist standardmäßig **nicht** gesetzt. Du musst ihn aktiv setzen.
+
+3. Klicke dann auf **Install Now**.
+
+4. Am Ende erscheint eventuell ein Knopf **„Disable path length limit"** —
+   falls ja, klicke ihn an. Das erspart später Probleme mit langen Ordnernamen.
+
+5. **Schließe** das Fenster mit **Close**.
+
+### Prüfen, ob es geklappt hat
+
+1. Drücke die **Windows-Taste**, tippe `cmd` und drücke **Enter**.
+   Es öffnet sich ein schwarzes Fenster (die „Eingabeaufforderung").
+
+2. Tippe dort genau das hier ein und drücke Enter:
+
+   ```
+   python --version
+   ```
+
+3. **Richtig** sieht so aus:
+
+   ```
+   Python 3.13.14
+   ```
+
+   ✅ Passt — weiter mit Schritt 2.
+
+   **Falsch** ist alles andere, insbesondere:
+   - `'python' ist nicht als interner oder externer Befehl ... erkannt`
+   - der Microsoft Store öffnet sich
+
+   In beiden Fällen: siehe [Problembehebung](#-problembehebung) ganz unten,
+   Punkt 1 und 2. Das ist schnell behoben.
+
+---
+
+## Schritt 2: Das Projekt herunterladen
+
+Du hast zwei Möglichkeiten. **Variante A ist die einfachere** und braucht keine
+zusätzliche Software.
+
+### Variante A: Als ZIP-Datei (empfohlen für den Anfang)
+
+1. Gehe auf die Projektseite:
+   **https://github.com/Sungod3000/TradingBot**
+
+2. Klicke auf den grünen Knopf **`< > Code`** (rechts oben über der Dateiliste).
+
+3. Klicke im aufklappenden Menü ganz unten auf **`Download ZIP`**.
+
+4. Die Datei `TradingBot-main.zip` landet in deinem Download-Ordner.
+
+5. 🛑 **Wichtig — zwei Dinge:**
+
+   **a) Blockierung aufheben.** Windows markiert Dateien aus dem Internet als
+   „gesperrt". Mache einen **Rechtsklick auf die ZIP-Datei → Eigenschaften**.
+   Falls unten ein Kästchen **„Zulassen"** (englisch „Unblock") auftaucht, setze
+   den Haken und klicke **OK**. Falls kein Kästchen da ist: alles gut, weiter.
+
+   **b) Wirklich entpacken.** Windows kann in ZIP-Dateien hineinschauen, als
+   wären es normale Ordner — aber darin läuft das Programm **nicht**. Mache einen
+   **Rechtsklick auf die ZIP-Datei → „Alle extrahieren…" → Extrahieren**.
+
+6. Verschiebe den entpackten Ordner an einen vernünftigen Ort, zum Beispiel:
+
+   ```
+   C:\Projekte\TradingBot
+   ```
+
+   💡 **Tipp:** Am besten **keinen** Ordner nehmen, der von OneDrive, Dropbox
+   oder Google Drive synchronisiert wird. Die Synchronisierung kann sich mit den
+   vielen kleinen Dateien der Installation in die Quere kommen.
+
+### Variante B: Mit Git (falls du Git schon kennst)
+
+```cmd
+git clone https://github.com/Sungod3000/TradingBot.git
+cd TradingBot
 ```
 
-Sentiment scoring requires Ollama running locally with a small model pulled, e.g.:
-```bash
-ollama pull llama3.2:3b
+Vorteil: Updates holst du dir später einfach mit `git pull`.
+
+---
+
+## Schritt 3: `install.bat` ausführen
+
+1. Öffne den Projektordner im Windows-Explorer. Du solltest darin unter anderem
+   diese Dateien sehen:
+
+   ```
+   app.py
+   install.bat      ← die hier
+   start.bat
+   requirements.txt
+   ```
+
+2. **Doppelklicke auf `install.bat`.**
+
+3. Falls ein blaues Fenster erscheint mit
+   **„Der Computer wurde durch Windows geschützt"**:
+   Das ist normal bei heruntergeladenen Dateien und kein Grund zur Sorge.
+   Klicke auf **„Weitere Informationen"** und dann auf **„Trotzdem ausführen"**.
+
+4. Jetzt läuft die Installation. Sie meldet sich in fünf Schritten:
+
+   ```
+   [1/5] Looking for Python 3.10+ ...
+   [2/5] Preparing virtual environment in .venv\ ...
+   [3/5] Updating pip ...
+   [4/5] Installing core packages (a few minutes on first run) ...
+   [5/5] Verifying the installation ...
+   ```
+
+   Schritt 4 dauert am längsten (ein paar Minuten) — da werden rund 200 MB an
+   Paketen geladen. Viel Text, der durchrauscht, ist völlig normal.
+
+5. **Zwischenfrage:** Irgendwann wirst du gefragt:
+
+   ```
+   Install the AI forecast models now? [y/N]:
+   ```
+
+   Das sind die KI-Prognosemodelle. Sie laden **ca. 2,5 GB** herunter und dauern
+   entsprechend lange.
+
+   👉 **Empfehlung beim ersten Mal: einfach Enter drücken** (das bedeutet „nein").
+   Das Programm funktioniert komplett — nur der Prognose-Tab nutzt dann die
+   einfache Basislinie statt der KI. Du kannst die Modelle **jederzeit später**
+   nachinstallieren, siehe unten.
+
+   Wenn du sie sofort willst: `y` tippen und Enter.
+
+6. Am Ende muss dort stehen:
+
+   ```
+   All required components loaded successfully.
+
+   ===============================================================
+     Setup complete.
+
+     Start the app by double-clicking:  start.bat
+   ===============================================================
+   ```
+
+   ✅ Geschafft. Fenster mit einer beliebigen Taste schließen.
+
+> **Was ist da gerade passiert?** `install.bat` hat im Projektordner einen
+> versteckten Unterordner `.venv` angelegt — eine sogenannte „virtuelle
+> Umgebung". Das ist eine abgeschottete Mini-Python-Installation nur für dieses
+> Projekt. Vorteil: Es wird **nichts** an deinem System-Python verändert, und
+> wenn du den Projektordner löschst, ist auch wirklich alles wieder weg.
+
+---
+
+## Schritt 4: Das Programm starten
+
+**Doppelklick auf `start.bat`.**
+
+Es öffnet sich ein schwarzes Fenster, und nach ein paar Sekunden startet dein
+Browser automatisch mit der Adresse:
+
+```
+http://localhost:8520
 ```
 
-Then either:
+Falls der Browser nicht von selbst aufgeht: einfach die Adresse oben von Hand
+in den Browser tippen.
 
-- Double-click `start.bat` (Windows) — handles env activation and launches the app on http://localhost:8520
-- Or manually: `streamlit run app.py`
+### Wichtig zum Betrieb
 
-## Architecture
+- 🛑 **Das schwarze Fenster muss offen bleiben, solange du das Programm
+  benutzt.** Es *ist* der Server. Schließt du es, ist die Seite im Browser tot.
+- **Beenden:** Fenster schließen oder `Strg + C` darin drücken.
+- **Beim nächsten Mal:** einfach wieder `start.bat` doppelklicken. Schritt 1–3
+  brauchst du nie wieder.
 
-Small files, single-purpose, no deep abstractions.
+💡 **Tipp:** Rechtsklick auf `start.bat` → **„Senden an" → „Desktop (Verknüpfung
+erstellen)"**. Dann hast du einen Startknopf direkt auf dem Desktop.
 
-| File | Role |
+---
+
+## Optional: Visual Studio Code installieren
+
+**Brauchst du nicht, um das Programm zu benutzen.** Interessant wird es, wenn du
+in die Einstellungen schauen, den Code lesen oder selbst etwas anpassen willst.
+Der Windows-Editor ist dafür schlecht geeignet — VS Code kann Syntax einfärben,
+Fehler anzeigen und Ordner übersichtlich darstellen. Und es ist kostenlos.
+
+### ➡️ [Visual Studio Code herunterladen (Windows)](https://code.visualstudio.com/sha/download?build=stable&os=win32-x64-user)
+
+Oder über die reguläre Seite: https://code.visualstudio.com/download
+
+**Installation:**
+
+1. Heruntergeladene `.exe` doppelklicken.
+2. Lizenz annehmen, **Weiter**.
+3. Bei den Zusatzaufgaben empfehle ich diese Haken:
+   ```
+   ☑ "Mit Code öffnen"-Aktion zum Kontextmenü von Windows-Explorer-Dateien hinzufügen
+   ☑ "Mit Code öffnen"-Aktion zum Kontextmenü von Windows-Explorer-Verzeichnissen hinzufügen
+   ☑ Zu PATH hinzufügen
+   ```
+   Damit kannst du jeden Ordner per Rechtsklick → **„Mit Code öffnen"** öffnen.
+4. **Installieren**, dann **Fertigstellen**.
+
+**Empfohlene Erweiterung für Python:**
+
+1. VS Code öffnen.
+2. Links in der Leiste auf das Symbol mit den vier Quadraten klicken
+   (Erweiterungen) — oder `Strg + Umschalt + X`.
+3. Oben `Python` eintippen.
+4. Bei der Erweiterung **„Python" von Microsoft** auf **Install** klicken.
+
+**Projekt öffnen:** Rechtsklick auf den Ordner `TradingBot` → **„Mit Code
+öffnen"**. Die interessanteste Datei zum Anpassen ist `config.json` — dort
+stehen Standard-Wertpapier, Zeiträume, Indikator-Einstellungen, Startkapital für
+Backtests und die Stichwortgruppen für den Signale-Tab.
+
+---
+
+## Optional: Die KI-Prognosemodelle nachinstallieren
+
+Falls du bei Schritt 3 „nein" gesagt hast und die KI-Modelle jetzt doch möchtest:
+
+**Der einfache Weg:** Doppelklick auf `install.bat`, und bei der Frage nach den
+KI-Modellen diesmal `y` tippen.
+
+**Der direkte Weg** (überspringt die Nachfrage) — Eingabeaufforderung im
+Projektordner öffnen und eingeben:
+
+```cmd
+install.bat ai
+```
+
+Rechne mit **ca. 2,5 GB Download** und je nach Verbindung 10–30 Minuten. Beim
+allerersten *Benutzen* eines Modells werden dann noch einmal die eigentlichen
+Modellgewichte geladen (100–800 MB), die danach dauerhaft zwischengespeichert
+sind.
+
+---
+
+## Optional: Ollama für die Nachrichten-Stimmung
+
+Nur nötig, wenn du im **Signale-Tab** die Stimmungsbewertung von Nachrichten
+nutzen willst. Der Rest des Programms läuft auch ohne.
+
+1. Ollama herunterladen und installieren: **https://ollama.com/download**
+2. Danach in der Eingabeaufforderung ein kleines Sprachmodell holen:
+
+   ```cmd
+   ollama pull llama3.2:3b
+   ```
+
+Das Modell läuft komplett lokal — es werden keine Daten irgendwohin geschickt.
+
+---
+
+## Für Fortgeschrittene: Installation von Hand, Befehl für Befehl
+
+`install.bat` macht genau das hier — falls du es lieber selbst kontrollierst
+oder nachvollziehen willst, was passiert.
+
+### Windows (Eingabeaufforderung)
+
+```cmd
+:: 1. In den Projektordner wechseln (Pfad anpassen!)
+cd /d C:\Projekte\TradingBot
+
+:: 2. Virtuelle Umgebung anlegen
+py -3.13 -m venv .venv
+
+:: 3. Virtuelle Umgebung aktivieren
+::    (danach steht (.venv) am Anfang der Zeile)
+.venv\Scripts\activate
+
+:: 4. Paketverwaltung aktualisieren
+python -m pip install --upgrade pip
+
+:: 5. Die eigentlichen Pakete installieren
+pip install -r requirements.txt
+
+:: 6. Optional: die KI-Modelle dazu
+pip install -r requirements-ai.txt
+
+:: 7. Installation überprüfen
+python scripts\verify_install.py
+
+:: 8. Programm starten
+streamlit run app.py --server.port 8520
+```
+
+### Windows (PowerShell)
+
+Identisch, nur die Aktivierung in Schritt 3 lautet:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Falls PowerShell das mit einer Meldung über die „Ausführungsrichtlinie"
+verweigert, hilft einmalig:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+### macOS / Linux
+
+Dieselben Pakete, nur andere Pfadtrenner:
+
+```bash
+cd /pfad/zum/TradingBot
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt      # bzw. requirements-ai.txt für die KI-Modelle
+python scripts/verify_install.py
+streamlit run app.py --server.port 8520
+```
+
+---
+
+## 🔧 Problembehebung
+
+### 1. `'python' ist nicht als interner oder externer Befehl … erkannt`
+
+Der PATH-Haken bei der Python-Installation wurde vergessen. Das ist der mit
+Abstand häufigste Fehler.
+
+**Lösung (der bequeme Weg):**
+1. Windows-Taste → `Apps hinzufügen oder entfernen` → Python 3.13 suchen.
+2. Auf die drei Punkte → **Ändern** (Modify).
+3. **Next** → Haken bei **„Add Python to environment variables"** setzen.
+4. **Install** → fertig.
+5. **Alle** schwarzen Fenster schließen und ein neues öffnen (wichtig — der PATH
+   wird nur beim Start eines Fensters gelesen).
+
+**Alternative:** Python einfach noch einmal über den Link oben installieren und
+diesmal den Haken setzen. Das überschreibt sauber.
+
+### 2. Beim Tippen von `python` öffnet sich der Microsoft Store
+
+Windows bringt eine Platzhalter-Datei mit, die den Store öffnet. Sie steht im
+PATH vor dem echten Python.
+
+**Lösung:**
+1. Windows-Taste → `App-Ausführungsaliase` eintippen und öffnen.
+2. Die Schalter für **`python.exe`** und **`python3.exe`** auf **Aus** stellen.
+3. Neues Eingabeaufforderungs-Fenster öffnen und `python --version` erneut testen.
+
+### 3. `install.bat` sagt „Python 3.10 or newer was not found"
+
+Siehe Punkt 1 und 2 — es ist praktisch immer eine dieser beiden Ursachen.
+Prüfe mit `python --version` in einem **neu geöffneten** Fenster.
+
+### 4. Das Fenster blitzt nur kurz auf und verschwindet sofort
+
+Dann bricht das Skript sehr früh ab und du kannst die Meldung nicht lesen.
+So machst du sie sichtbar:
+
+1. Windows-Taste → `cmd` → Enter.
+2. In den Projektordner wechseln und die Datei von dort starten:
+   ```cmd
+   cd /d C:\Projekte\TradingBot
+   install.bat
+   ```
+Jetzt bleibt die Fehlermeldung stehen.
+
+### 5. „Der Computer wurde durch Windows geschützt" (blaues Fenster)
+
+Normale SmartScreen-Warnung bei heruntergeladenen Dateien.
+**„Weitere Informationen"** → **„Trotzdem ausführen"**.
+
+Vorbeugen: schon die **ZIP-Datei** vor dem Entpacken per Rechtsklick →
+Eigenschaften → **„Zulassen"** freigeben.
+
+### 6. Installation bricht mittendrin ab (Netzwerk-/Download-Fehler)
+
+Meistens eine abgerissene Verbindung. **Einfach `install.bat` noch einmal
+ausführen** — bereits geladene Pakete bleiben erhalten, es macht dort weiter, wo
+es aufgehört hat.
+
+Bei Firmen-PCs mit Proxy oder VPN kann die Verbindung zu `pypi.org` blockiert
+sein — dann hilft nur das Firmennetz zu verlassen oder die IT zu fragen.
+
+### 7. „Port 8520 is already in use" / Seite lädt nicht
+
+Entweder läuft das Programm noch in einem anderen Fenster, oder ein anderes
+Programm belegt den Port.
+
+**Lösung:** Alle schwarzen Fenster des Projekts schließen und neu starten.
+Hilft das nicht, öffne `start.bat` in VS Code (oder Editor) und ändere oben die
+Zeile:
+
+```
+set "PORT=8520"
+```
+
+zum Beispiel auf `8521`. Die Adresse im Browser lautet dann entsprechend
+`http://localhost:8521`.
+
+### 8. Es kommen keine Kursdaten / Fehler beim Laden
+
+Die Daten kommen live von Yahoo Finance. Prüfe:
+- Besteht überhaupt eine Internetverbindung?
+- Ist das Kürzel richtig geschrieben? (`AAPL`, nicht `Apple`)
+- Yahoo drosselt bei sehr vielen Abfragen kurzzeitig — ein paar Minuten warten.
+
+### 9. Ganz von vorn anfangen
+
+Lösche einfach den Unterordner **`.venv`** im Projektordner (er ist versteckt —
+im Explorer unter „Ansicht" die ausgeblendeten Elemente einschalten) und führe
+`install.bat` erneut aus. Deine Einstellungen in `config.json` bleiben davon
+unberührt.
+
+---
+
+## Architektur
+
+Kleine Dateien, klar abgegrenzte Aufgaben, keine tiefen Abstraktionen.
+
+| Datei | Aufgabe |
 |---|---|
-| `app.py` | Streamlit entrypoint |
-| `ui.py` | Sidebar + tabbed main panel (Chart / Signals / Forecast) |
-| `chart.py` | Plotly candlestick figure builder |
-| `data_loader.py` | Provider adapters (yfinance, Alpha Vantage) with caching |
-| `indicators.py` | TA-Lib-backed indicator math |
-| `strategy.py` | Backtrader strategy classes (rule-based) |
-| `backtest.py` | Backtrader adapter — only file that imports backtrader |
-| `trends_loader.py` | Google Trends interest-over-time via `pytrends`, with SQLite cache |
-| `news_loader.py` | GDELT 2.0 news article fetcher, with SQLite cache |
-| `sentiment.py` | LLM news sentiment scoring (Ollama), with SQLite cache |
-| `forecast.py` | AI time-series dispatcher + deterministic stubs + walk-forward evaluator |
-| `database.py` | SQLite caches (OHLCV, trends, news, sentiment) |
-| `config.py` | Config load/save |
-| `config.json` | All defaults (tickers, periods, cash, commission, signals, forecast, …) |
-| `smoke_test.py` | Backend smoke check (no UI) |
+| `app.py` | Streamlit-Einstiegspunkt |
+| `ui.py` | Seitenleiste + Reiter (Chart / Signale / Prognose) |
+| `chart.py` | Aufbau der Plotly-Kerzencharts |
+| `data_loader.py` | Datenquellen-Adapter (yfinance, Alpha Vantage) mit Zwischenspeicher |
+| `indicators.py` | Indikator-Berechnung auf Basis von TA-Lib |
+| `strategy.py` | Backtrader-Strategieklassen (regelbasiert) |
+| `backtest.py` | Backtrader-Adapter — einzige Datei, die Backtrader importiert |
+| `trends_loader.py` | Google Trends über `pytrends`, mit SQLite-Zwischenspeicher |
+| `news_loader.py` | Nachrichtenabruf über GDELT 2.0, mit Zwischenspeicher |
+| `sentiment.py` | Stimmungsbewertung per Ollama, mit Zwischenspeicher |
+| `forecast.py` | KI-Zeitreihen-Verteiler + Basislinie + Walk-Forward-Auswertung |
+| `database.py` | SQLite-Zwischenspeicher (Kurse, Trends, News, Stimmung) |
+| `config.py` | Konfiguration laden/speichern |
+| `config.json` | Alle Voreinstellungen (Wertpapiere, Zeiträume, Kapital, Gebühren …) |
+| `smoke_test.py` | Schnelltest der Logik ohne Oberfläche |
+| `install.bat` | Einrichtung per Doppelklick — legt `.venv\` an und installiert alles |
+| `start.bat` | Starter — richtet beim ersten Mal auch automatisch ein |
+| `requirements.txt` | Kern-Abhängigkeiten (reines pip, fertige Pakete) |
+| `requirements-ai.txt` | Optionale Abhängigkeiten der KI-Modelle |
+| `scripts/verify_install.py` | Selbsttest nach der Installation |
 
-Backtrader sits behind `backtest.run()` returning a plain `BacktestResult`, so the engine can be swapped without touching anything else.
+Backtrader liegt hinter `backtest.run()`, das ein einfaches `BacktestResult`
+zurückgibt — die Engine ließe sich also austauschen, ohne den Rest anzufassen.
 
-## Configuration
+---
 
-Edit `config.json`. Indicator periods, strategy thresholds, default ticker/date range, backtest cash and commission all live there.
+## Konfiguration
 
-For Alpha Vantage, set the environment variable named in `data.alpha_vantage_api_key_env` (default `ALPHAVANTAGE_API_KEY`).
+Alles Einstellbare steht in **`config.json`**: Indikator-Perioden,
+Strategie-Schwellen, Standard-Wertpapier und -Zeitraum, Startkapital und
+Gebühren für Backtests sowie die Stichwortgruppen des Signale-Tabs.
 
-## Project direction
+Für Alpha Vantage als zweite Datenquelle muss die Umgebungsvariable gesetzt
+sein, die unter `data.alpha_vantage_api_key_env` steht (standardmäßig
+`ALPHAVANTAGE_API_KEY`).
 
-See [`PROJECT.md`](PROJECT.md) for the full project philosophy, MVP milestones, and explicit non-goals.
+---
 
-The TL;DR:
+## Projektrichtung
 
-- **Goal**: simplified, visual, hackable TradingView clone for local research.
-- **Not a goal**: live trading, broker integration, microservices, anything you'd build for an HFT shop.
+- [`PROJECT.md`](PROJECT.md) — Projektphilosophie, MVP-Ziele und ausdrückliche
+  Nicht-Ziele
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — Karte der zehn Module mit Reifegrad je
+  Funktion
+
+Kurzfassung:
+
+- **Ziel:** ein vereinfachter, visueller, hackbarer TradingView-Ersatz für
+  lokales Research.
+- **Nicht das Ziel:** Live-Handel, Broker-Anbindung, Microservices — alles, was
+  man für einen Hochfrequenzhandel bauen würde.
+
+---
 
 ## Status
 
-- **Chart tab** — first MVP milestone (visual candles + SMA / RSI / MACD overlays + three rule-based strategies with entry/exit markers and metrics) is fully working.
-- **Signals tab** — Google Trends + GDELT news + Ollama sentiment scoring all wired into the UI, cached in SQLite.
-- **Forecast tab** — UI scaffolding shipped with deterministic stubs (Kronos / TimesFM placeholders + naive-drift baseline). Real model integration is the next planned step; the dispatcher signatures are stable so it drops in without UI churn.
+- **Chart-Tab** — vollständig funktionsfähig (Kerzen, Indikator-Overlays, drei
+  regelbasierte Strategien mit Ein-/Ausstiegsmarkierungen und Kennzahlen).
+- **Signale-Tab** — Google Trends, GDELT-Nachrichten und Ollama-Stimmung sind in
+  der Oberfläche verdrahtet und werden in SQLite zwischengespeichert.
+- **Prognose-Tab** — Oberfläche steht; Kronos und TimesFM sind angebunden, die
+  Naive-Drift-Basislinie dient als Vergleichsmaßstab.
 
-Roadmap from `PROJECT.md`: parameter search, multi-symbol batches, vectorbt for sweeps, real Kronos / TimesFM model integration, eventual ML extensions.
+Auf der Roadmap: Parametersuche, Mehrfach-Wertpapier-Läufe, vectorbt für schnelle
+Parameterstudien und weitere ML-Erweiterungen.

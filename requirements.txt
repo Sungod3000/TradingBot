@@ -1,0 +1,26 @@
+# Core runtime for the Trading Research Workbench.
+#
+# Everything here installs from prebuilt wheels on Windows/macOS/Linux:
+# no conda, no C compiler, no system libraries. Install with install.bat
+# (Windows) or: pip install -r requirements.txt
+#
+# The optional AI forecast models live in requirements-ai.txt.
+
+streamlit>=1.40          # UI shell
+plotly>=5.20             # candlestick / indicator charts
+pandas>=2.2              # dataframes (tested through pandas 3.0)
+numpy>=1.26              # numerics (tested through numpy 2.5)
+scikit-learn>=1.4        # scoring / ranking helpers
+
+yfinance>=0.2.40         # primary market-data provider (no API key)
+requests>=2.31           # HTTP for macro / news fetchers
+lxml>=5.0                # HTML+XML parsing (yfinance tables, RSS feeds)
+pytrends>=4.9            # Google Trends alt-data signal
+
+# TA-Lib ships prebuilt binary wheels from 0.6 onward, which is what lets us
+# drop the old conda requirement. Do not relax this floor: older releases are
+# source-only and need a C toolchain plus the TA-Lib C library.
+TA-Lib>=0.6.3
+
+backtrader>=1.9.78       # backtest engine (kept behind backtest.py's adapter)
+tqdm>=4.66               # progress bars for the screener / batch scripts

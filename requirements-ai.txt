@@ -1,0 +1,18 @@
+# Optional extras for the Forecast tab's neural models (Kronos, TimesFM).
+#
+# These are a large download (~2.5 GB of wheels, CPU build) and are NOT needed
+# to run the app. Without them everything still works; the Forecast tab keeps
+# its "naive drift" baseline and the neural models report a friendly error.
+#
+# Install with:  install.bat ai        (Windows)
+#            or: pip install -r requirements-ai.txt
+#
+# Model weights themselves are downloaded on first use from HuggingFace and
+# cached under ~/.cache/huggingface/hub.
+
+-r requirements.txt
+
+torch>=2.2               # inference backend for both forecast models
+transformers>=4.44       # TimesFM 2.5 loader
+huggingface_hub>=0.24    # weight download + local cache
+einops>=0.7              # tensor reshaping used by the vendored Kronos code
