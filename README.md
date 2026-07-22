@@ -160,8 +160,16 @@ frischen Python-Versionen hinken manche Zusatzpakete ein paar Monate hinterher.
 
 ## Schritt 2: Das Projekt herunterladen
 
-Du hast zwei Möglichkeiten. **Variante A ist die einfachere** und braucht keine
-zusätzliche Software.
+Du hast zwei Möglichkeiten:
+
+| | **Variante A: ZIP** | **Variante B: Git** |
+|---|---|---|
+| Zusätzliche Software | keine | Git (einmalig, ~5 Min.) |
+| Erster Download | Klicken im Browser | ein Befehl |
+| Später aktualisieren | neues ZIP laden + entpacken + `config.json` umkopieren | `git pull` |
+| Empfohlen für | „ich will es einfach nur ausprobieren" | „ich will das öfter benutzen" |
+
+**Im Zweifel: Variante A.** Du kannst jederzeit später auf Variante B wechseln.
 
 ### Variante A: Als ZIP-Datei (empfohlen für den Anfang)
 
@@ -195,14 +203,136 @@ zusätzliche Software.
    oder Google Drive synchronisiert wird. Die Synchronisierung kann sich mit den
    vielen kleinen Dateien der Installation in die Quere kommen.
 
-### Variante B: Mit Git (falls du Git schon kennst)
+### Variante B: Mit Git
+
+Etwas mehr Aufwand beim ersten Mal, dafür bekommst du Updates später mit
+**einem einzigen Befehl** statt jedes Mal ein neues ZIP herunterzuladen und zu
+entpacken.
+
+> **Was ist Git überhaupt?** Ein Programm, das Dateiänderungen mitschreibt —
+> eine Art unendliche Versionshistorie für Ordner. GitHub ist die Webseite, auf
+> der solche Ordner liegen. Du brauchst Git nur zum *Herunterladen* und
+> *Aktualisieren*; von der Versionsverwaltung selbst musst du nichts verstehen.
+
+#### B1: Git installieren
+
+**Download (wählt automatisch die richtige Variante für deinen PC):**
+
+### ➡️ [Git für Windows herunterladen](https://git-scm.com/download/win)
+
+<sub>Direkter Link zur aktuellen Version (Stand dieser Anleitung, 64-Bit):
+[Git-2.55.0.3-64-bit.exe](https://github.com/git-for-windows/git/releases/download/v2.55.0.windows.3/Git-2.55.0.3-64-bit.exe)
+· Immer neueste: [releases/latest](https://github.com/git-for-windows/git/releases/latest)</sub>
+
+Doppelklicke die heruntergeladene Datei. Der Installer hat **viele** Seiten mit
+technischen Fragen — **die meisten kannst du einfach mit „Next" bestätigen**.
+Diese vier sind aber wichtig:
+
+**① „Choosing the default editor used by Git"**
+
+🛑 Das ist die wichtigste Seite. Voreingestellt ist **Vim** — ein Editor, aus dem
+Einsteiger ohne Anleitung nicht wieder herauskommen (kein Menü, Schließen nur
+über kryptische Tastenkürzel).
+
+Klappe die Liste auf und wähle:
+- **„Use Visual Studio Code as Git's default editor"** — falls du VS Code
+  installiert hast (siehe weiter unten im Abschnitt VS Code), **oder**
+- **„Use Notepad as Git's default editor"** — der schlichte Windows-Editor. Tut
+  es völlig und kann nicht schiefgehen.
+
+**② „Adjusting the name of the initial branch in new repositories"**
+
+Wähle **„Override the default branch name for new repositories"** und lasse
+`main` stehen. Dieses Projekt nutzt genau einen Branch namens `main`.
+
+**③ „Adjusting your PATH environment"**
+
+Lass die **mittlere, bereits ausgewählte** Option stehen:
+**„Git from the command line and also from 3rd-party software"**.
+Damit funktioniert `git` in der normalen Eingabeaufforderung.
+
+**④ „Configuring the line ending conversions"**
+
+Lass die **erste, bereits ausgewählte** Option stehen:
+**„Checkout Windows-style, commit Unix-style line endings"**.
+Das ist auf Windows die richtige Einstellung.
+
+Alles Weitere: **Next** durchklicken, dann **Install**, dann **Finish**.
+
+**Prüfen, ob es geklappt hat:**
+
+Neues Eingabeaufforderungs-Fenster öffnen (Windows-Taste → `cmd` → Enter) und
+eintippen:
 
 ```cmd
+git --version
+```
+
+Richtig sieht so aus:
+
+```
+git version 2.55.0.windows.3
+```
+
+Kommt stattdessen „nicht als interner oder externer Befehl … erkannt", war es
+Punkt ③ — Git noch einmal installieren und dort die mittlere Option wählen.
+Und: **das Fenster muss nach der Installation neu geöffnet worden sein.**
+
+#### B2: Das Projekt herunterladen („klonen")
+
+Im Eingabeaufforderungs-Fenster:
+
+```cmd
+:: 1. Dorthin wechseln, wo das Projekt landen soll
+cd /d C:\Projekte
+
+:: (Falls es den Ordner noch nicht gibt:  mkdir C:\Projekte  )
+
+:: 2. Projekt herunterladen — legt automatisch den Unterordner "TradingBot" an
 git clone https://github.com/Sungod3000/TradingBot.git
+
+:: 3. Hineinwechseln
 cd TradingBot
 ```
 
-Vorteil: Updates holst du dir später einfach mit `git pull`.
+Danach liegt alles in `C:\Projekte\TradingBot` — und du machst mit
+[Schritt 3](#schritt-3-installbat-ausführen) weiter, also `install.bat`.
+
+💡 Wieder gilt: möglichst **kein** von OneDrive/Dropbox synchronisierter Ordner.
+
+#### B3: Später Updates holen
+
+Das ist der eigentliche Gewinn. Eingabeaufforderung im Projektordner öffnen:
+
+```cmd
+cd /d C:\Projekte\TradingBot
+git pull
+```
+
+Fertig — der neueste Stand ist da. Danach einmal `install.bat` ausführen, falls
+neue Pakete dazugekommen sind (schadet nie, dauert bei unverändertem Stand nur
+Sekunden).
+
+**Wenn `git pull` meckert**, weil du selbst etwas geändert hast (typischerweise
+`config.json`), gibt es zwei einfache Wege:
+
+```cmd
+:: Variante 1: eigene Änderungen beiseitelegen, aktualisieren, zurückholen
+git stash
+git pull
+git stash pop
+
+:: Variante 2: eigene Änderungen verwerfen und exakt den GitHub-Stand nehmen
+git checkout -- .
+git pull
+```
+
+> ⚠️ Variante 2 wirft deine Änderungen **unwiderruflich** weg. Wenn du an
+> `config.json` hängst: vorher eine Kopie davon auf den Desktop legen.
+
+**Ohne Git aktualisieren** (also als ZIP-Nutzer) geht es auch: neues ZIP laden,
+entpacken, und deine `config.json` aus dem alten Ordner in den neuen kopieren.
+Den Ordner `.venv` musst du nicht retten — `install.bat` baut ihn neu.
 
 ---
 
